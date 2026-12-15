@@ -76,7 +76,9 @@ export default function MoviePage() {
             <iframe
               key={`${id}-${sourceId}`}
               src={embedUrl}
+              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
               allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
               title={movie.title}
               onLoad={onIframeLoad}
               onError={onIframeError}

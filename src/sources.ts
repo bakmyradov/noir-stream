@@ -5,8 +5,8 @@ export const SOURCES: readonly Source[] = [
     id: 'vidfast',
     name: 'VidFast',
     badge: '4K',
-    movie: (id) => `https://vidfast.vc/movie/${id}`,
-    tv: (id, s, e) => `https://vidfast.vc/tv/${id}/${s}/${e}`,
+    movie: (id) => `https://player.vidfast.vc/movie/${id}`,
+    tv: (id, s, e) => `https://player.vidfast.vc/tv/${id}/${s}/${e}`,
   },
   {
     id: 'videasy',
@@ -44,8 +44,7 @@ export const DEFAULT_SOURCE = 'vidfast'
 // navigation block so it only fires for redirects coming from a player iframe.
 export const SOURCE_ORIGINS: readonly string[] = [
   'https://player.videasy.ws',
-  'https://vidfast.vc',
-  'https://vidfast.pro',
+  'https://player.vidfast.vc',
   'https://vsembed.ru',
   'https://vidlink.pro',
   'https://multiembed.mov',

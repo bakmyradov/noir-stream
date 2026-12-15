@@ -154,7 +154,9 @@ export default function TVPage() {
             <iframe
               key={`${id}-${activeEp.season}-${activeEp.episode}-${sourceId}`}
               src={embedUrl}
+              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
               allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
               title={`${show.name} S${activeEp.season}E${activeEp.episode}`}
               onLoad={onIframeLoad}
               onError={onIframeError}
