@@ -39,15 +39,3 @@ export const SOURCES: readonly Source[] = [
 ]
 
 export const DEFAULT_SOURCE = 'vidfast'
-
-// Origins of the player iframes — used by the SW's ad-redirect handler, which never runs
-// (see sw.ts).
-export const SOURCE_ORIGINS: readonly string[] = [
-  'https://player.videasy.ws',
-  'https://player.vidfast.vc',
-  'https://vsembed.ru',
-  'https://vidlink.pro',
-  'https://multiembed.mov',
-  // multiembed.mov redirects the iframe here; the player page itself lives on this origin.
-  'https://streamingnow.mov',
-]

@@ -71,6 +71,6 @@ tests/                      # Unit tests
 
 **Data flow.** TMDB metadata (`api.ts`) is fetched per route with `AbortController` cancellation so stale responses can't overwrite fresh ones. The user picks a title; the page renders an `<iframe>` whose `src` is built by one of the providers in `sources.ts` from the TMDB id (and season/episode for TV). Sources are interchangeable — each exports `movie(id)` and `tv(id, s, e)` URL builders.
 
-**Ad redirects are not blocked.** `src/sw.ts` contains a handler meant to stop players from sending the whole page to an ad site, but it never runs: browsers don't show a service worker navigations to other origins. The only protection is the browser's own.
+**Ads are not blocked.** The players are third-party and may show ads, popups or redirects. A service worker can't stop them, because browsers don't show it navigations to other origins, and most players refuse to run in a sandboxed iframe. The player pages recommend an ad blocker instead.
 
 **Source fallback.** When an iframe is mounted, `useEmbedFallback` sends the player's host a small request and starts a 12-second watchdog. If the host is unreachable, or the iframe doesn't fire `onLoad` in time (or fires `onError`), it advances to the next untried source. It can't detect a player that loads but shows its own error page. Manual selection via the `<SourceSelector>` clears the "tried" set so the user's choice is honoured.

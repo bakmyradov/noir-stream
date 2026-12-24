@@ -50,6 +50,9 @@ export default function SourceSelector({ active, onChange, remaining, total }: S
           Trying source {tried} / {total}
         </span>
       )}
+      <p className="basis-full text-[11px] text-fg-muted">
+        Players are third-party and may show ads or popups. We recommend using an ad blocker.
+      </p>
     </div>
   )
 }
