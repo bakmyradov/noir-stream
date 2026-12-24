@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { getPerson, IMG } from '../api'
+import { getPerson, IMG, TV_TALK_NEWS } from '../api'
 import DetailHero from '../components/DetailHero'
 import DetailSection from '../components/DetailSection'
 import { FilterSelect, SegmentedTabs } from '../components/FilterControls'
@@ -11,9 +11,6 @@ import { useUrlParams } from '../hooks/useUrlParams'
 import { compareByDate, resultKey, yearOf } from '../media'
 import type { MediaSummary, PersonCredit, PersonDetails } from '../types'
 
-// Talk shows and news are mostly "Self" appearances that bury an actor's real roles.
-const TALK_GENRE = 10767
-const NEWS_GENRE = 10763
 const KNOWN_FOR_COUNT = 10
 const LONG_BIO = 600
 
@@ -55,7 +52,8 @@ function groupCredits(person: PersonDetails): [string, Credit[]][] {
     }
   }
   for (const c of person.combined_credits?.cast ?? []) {
-    if (c.genre_ids?.some((g) => g === TALK_GENRE || g === NEWS_GENRE)) continue
+    // Talk shows and news are mostly "Self" appearances that bury an actor's real roles.
+    if (c.genre_ids?.some((g) => TV_TALK_NEWS.includes(g))) continue
     add('Acting', c, c.character || undefined)
   }
   for (const c of person.combined_credits?.crew ?? []) add(c.department || 'Crew', c, c.job)

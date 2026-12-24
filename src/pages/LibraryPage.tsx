@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
-import PosterCard from '../components/PosterCard'
+import { SegmentedTabs } from '../components/FilterControls'
+import PosterCard, { PosterGrid } from '../components/PosterCard'
 import Topbar from '../components/Topbar'
 import { useLibrary } from '../library/useLibrary'
+import { resumeHref, resumeLabel } from '../library/resume'
 import { IMG } from '../api'
 import type { LibraryRow } from '../lib/database.types'
 
@@ -13,23 +15,11 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'history', label: 'History' },
 ]
 
-function hrefFor(it: LibraryRow): string {
-  if (it.media_type === 'tv' && it.last_season && it.last_episode) {
-    return `/tv/${it.tmdb_id}?s=${it.last_season}&e=${it.last_episode}`
-  }
-  return `/${it.media_type}/${it.tmdb_id}`
-}
-
 function Card({ it, onRemove }: { it: LibraryRow; onRemove?: () => void }) {
   const label = it.title ?? `${it.media_type} ${it.tmdb_id}`
-  const subtitle =
-    it.media_type === 'tv' && it.last_season && it.last_episode
-      ? `S${it.last_season} · E${it.last_episode}`
-      : it.media_type === 'tv'
-        ? 'TV Series'
-        : 'Movie'
+  const subtitle = resumeLabel(it) ?? (it.media_type === 'tv' ? 'TV Series' : 'Movie')
   return (
-    <PosterCard to={hrefFor(it)} title={label} imageUrl={IMG.poster(it.poster_path)} subtitle={subtitle}>
+    <PosterCard to={resumeHref(it)} title={label} imageUrl={IMG.poster(it.poster_path)} subtitle={subtitle}>
       {onRemove && (
         <button
           type="button"
@@ -52,7 +42,7 @@ function Card({ it, onRemove }: { it: LibraryRow; onRemove?: () => void }) {
 }
 
 export default function LibraryPage() {
-  const { items, loading, removeFromHistory, clearHistory } = useLibrary()
+  const { items, loading, loadFailed, retryLoad, removeFromHistory, clearHistory } = useLibrary()
   const [tab, setTab] = useState<Tab>('watchlist')
 
   const filtered = useMemo(() => {
@@ -73,26 +63,7 @@ export default function LibraryPage() {
         </h1>
 
         <div className="flex flex-wrap items-center justify-between gap-1.5 mb-8">
-          <div className="flex flex-wrap gap-1.5" role="tablist">
-            {TABS.map((t) => {
-              const active = t.id === tab
-              return (
-                <button
-                  key={t.id}
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setTab(t.id)}
-                  className={`px-4 py-1.5 rounded-[2px] border font-sans text-[11px] tracking-[0.18em] uppercase cursor-pointer transition-all duration-200 ${
-                    active
-                      ? 'bg-accent/10 border-accent2 text-accent'
-                      : 'border-white/10 text-fg-muted hover:border-white/22 hover:text-fg'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              )
-            })}
-          </div>
+          <SegmentedTabs label="Library section" tabs={TABS} active={tab} onChange={setTab} />
           {tab === 'history' && filtered.length > 0 && (
             <button
               type="button"
@@ -112,6 +83,17 @@ export default function LibraryPage() {
           <div className="text-fg-muted py-12 text-center text-[13px] tracking-[0.04em]">
             Loading…
           </div>
+        ) : loadFailed ? (
+          <div role="alert" className="text-fg-muted py-12 text-center text-[13px] tracking-[0.04em]">
+            Couldn’t load your library.{' '}
+            <button
+              type="button"
+              onClick={retryLoad}
+              className="text-accent underline-offset-2 hover:underline cursor-pointer bg-transparent border-none p-0"
+            >
+              Try again
+            </button>
+          </div>
         ) : filtered.length === 0 ? (
           <div className="text-fg-muted py-12 text-center text-[13px] tracking-[0.04em]">
             {tab === 'watchlist'
@@ -119,7 +101,7 @@ export default function LibraryPage() {
               : 'Nothing here yet — start watching something.'}
           </div>
         ) : (
-          <div className="grid gap-5 grid-cols-[repeat(auto-fill,minmax(160px,1fr))] max-[600px]:grid-cols-[repeat(auto-fill,minmax(120px,1fr))] max-[600px]:gap-3.5">
+          <PosterGrid>
             {filtered.map((it) => (
               <Card
                 key={`${it.media_type}-${it.tmdb_id}`}
@@ -131,7 +113,7 @@ export default function LibraryPage() {
                 }
               />
             ))}
-          </div>
+          </PosterGrid>
         )}
       </div>
     </div>

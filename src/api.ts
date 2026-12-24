@@ -281,6 +281,8 @@ export function discover(
   signal?: AbortSignal,
 ): Promise<Paged<MediaSummary>> {
   const dateField = type === 'movie' ? 'primary_release_date' : 'first_air_date'
+  // Asking for a future year means unreleased titles, which have no votes yet.
+  const upcoming = (f.yearFrom ?? 0) > new Date().getFullYear()
   const p = new URLSearchParams({
     include_adult: 'false',
     page: String(page),
@@ -298,12 +300,12 @@ export function discover(
   if (f.yearFrom) p.set(`${dateField}.gte`, `${f.yearFrom}-01-01`)
   if (f.yearTo) p.set(`${dateField}.lte`, `${f.yearTo}-12-31`)
   // Without a cap, "newest" is all unreleased announcements.
-  else if (f.sort === 'newest') p.set(`${dateField}.lte`, new Date().toISOString().slice(0, 10))
+  else if (f.sort === 'newest' && !upcoming) p.set(`${dateField}.lte`, new Date().toISOString().slice(0, 10))
   if (f.minRating) p.set('vote_average.gte', String(f.minRating))
   // Rating sorts and date sorts are dominated by titles with a handful of votes
   // unless there's a floor.
   const minVotes =
-    f.sort === 'rating' || f.minRating ? (type === 'movie' ? 100 : 50) : f.sort === 'popular' ? 0 : 10
+    f.sort === 'rating' || f.minRating ? (type === 'movie' ? 100 : 50) : f.sort === 'popular' || upcoming ? 0 : 10
   if (minVotes) p.set('vote_count.gte', String(minVotes))
   if (f.runtimeMin) p.set('with_runtime.gte', String(f.runtimeMin))
   if (f.runtimeMax) p.set('with_runtime.lte', String(f.runtimeMax))

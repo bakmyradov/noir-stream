@@ -62,7 +62,7 @@ src/
 ├── library/                # Watchlist and history, stored in Supabase
 ├── hooks/
 │   └── useEmbedFallback.ts # Host check + 12s watchdog → auto-rotate to next source
-├── components/             # Shared UI (search, posters, filters, top bar…)
+├── components/             # Shared UI (player, search, posters, filters, top bar…)
 └── pages/                  # One file per route
 tests/                      # Unit tests
 ```

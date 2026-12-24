@@ -1,8 +1,9 @@
 import { createContext, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/useAuth'
-import type { LibraryRow, MediaType } from '../lib/database.types'
-import { writeChange } from './writeChange'
+import type { LibraryRow } from '../lib/database.types'
+import type { MediaType } from '../types'
+import { clearChange, writeChange } from './writeChange'
 
 export interface LibraryItemSnapshot {
   tmdb_id: number
@@ -14,8 +15,9 @@ export interface LibraryItemSnapshot {
 export interface LibraryContextValue {
   items: LibraryRow[]
   loading: boolean
+  loadFailed: boolean
+  retryLoad: () => void
   isFavorited: (tmdbId: number, mediaType: MediaType) => boolean
-  getItem: (tmdbId: number, mediaType: MediaType) => LibraryRow | undefined
   toggleFavorite: (snap: LibraryItemSnapshot) => Promise<void>
   recordOpen: (snap: LibraryItemSnapshot) => Promise<void>
   recordEpisode: (
@@ -35,21 +37,25 @@ function rowKey(tmdbId: number, mediaType: MediaType) {
 }
 
 export function LibraryProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const [items, setItems] = useState<LibraryRow[]>([])
-  const [loading, setLoading] = useState(false)
+  // The user whose library has finished loading (or failed to).
+  const [loadedFor, setLoadedFor] = useState<string | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [saveFailed, setSaveFailed] = useState(false)
   // Supabase sends a new user object on every tab focus; only a different id is a new user.
   const userId = user?.id
+  const loading = authLoading || (!!userId && loadedFor !== userId)
 
   useEffect(() => {
     if (!userId) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setItems([])
+      setLoadedFor(null)
       return
     }
     let cancelled = false
-    setLoading(true)
     supabase
       .from('library')
       .select('*')
@@ -62,12 +68,13 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         } else {
           setItems((data ?? []) as LibraryRow[])
         }
-        setLoading(false)
+        setLoadFailed(!!error)
+        setLoadedFor(userId)
       })
     return () => {
       cancelled = true
     }
-  }, [userId])
+  }, [userId, attempt])
 
   const indexed = useMemo(() => {
     const map = new Map<string, LibraryRow>()
@@ -127,37 +134,33 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  async function clear(existing: LibraryRow, change: Partial<LibraryRow>) {
+    setSaveFailed(false)
+    const row = { ...existing, ...change }
+    if (row.favorited || row.last_opened_at) upsertLocal(row)
+    else removeLocal(row.tmdb_id, row.media_type)
+    const error = await clearChange(supabase, row, change)
+    if (error) {
+      reportFailure('library clear failed', error)
+      upsertLocal(existing)
+    }
+  }
+
   const value: LibraryContextValue = {
     items,
     loading,
+    loadFailed,
+    retryLoad() {
+      setLoadedFor(null)
+      setAttempt((n) => n + 1)
+    },
     isFavorited(tmdbId, mediaType) {
       return indexed.get(rowKey(tmdbId, mediaType))?.favorited ?? false
     },
-    getItem(tmdbId, mediaType) {
-      return indexed.get(rowKey(tmdbId, mediaType))
-    },
     async toggleFavorite(snap) {
-      if (!user) return
       const existing = indexed.get(rowKey(snap.tmdb_id, snap.media_type))
-      const nextFavorited = !(existing?.favorited ?? false)
-
-      // If unfavoriting and the row has no last_opened_at, delete it instead of leaving an empty row
-      if (existing && !nextFavorited && !existing.last_opened_at) {
-        removeLocal(snap.tmdb_id, snap.media_type)
-        const { error } = await supabase
-          .from('library')
-          .delete()
-          .eq('user_id', user.id)
-          .eq('tmdb_id', snap.tmdb_id)
-          .eq('media_type', snap.media_type)
-        if (error) {
-          reportFailure('library delete failed', error)
-          if (existing) upsertLocal(existing)
-        }
-        return
-      }
-
-      await save(snap, { favorited: nextFavorited })
+      if (existing?.favorited) await clear(existing, { favorited: false })
+      else await save(snap, { favorited: true })
     },
     async recordOpen(snap) {
       await save(snap, { last_opened_at: new Date().toISOString() })
@@ -170,27 +173,9 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       })
     },
     async removeFromHistory(tmdbId, mediaType) {
-      if (!user) return
       const existing = indexed.get(rowKey(tmdbId, mediaType))
       if (!existing?.last_opened_at) return
-
-      // Favorited rows stay in the watchlist — only wipe the watch progress
-      if (existing.favorited) {
-        await save(existing, { last_opened_at: null, last_season: null, last_episode: null })
-        return
-      }
-
-      removeLocal(tmdbId, mediaType)
-      const { error } = await supabase
-        .from('library')
-        .delete()
-        .eq('user_id', user.id)
-        .eq('tmdb_id', tmdbId)
-        .eq('media_type', mediaType)
-      if (error) {
-        reportFailure('library delete failed', error)
-        upsertLocal(existing)
-      }
+      await clear(existing, { last_opened_at: null, last_season: null, last_episode: null })
     },
     async clearHistory() {
       if (!user) return

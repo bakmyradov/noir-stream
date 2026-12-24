@@ -16,9 +16,8 @@ interface UseEmbedFallbackResult {
 // Tracks whether the current iframe loaded; if its host is unreachable, it doesn't
 // fire `load` within LOAD_TIMEOUT_MS, or it errors, we rotate to the next source automatically.
 // `embedKey` should change whenever the underlying media (movie id, episode)
-// changes so we restart the watchdog and the tried-source set. `enabled`
-// should be true only while the iframe is rendered; otherwise the watchdog
-// would fire on the details page before the user presses Play.
+// changes so we restart the watchdog and the tried-source set. Only use it while the
+// iframe is rendered; otherwise the watchdog fires before the user presses Play.
 //
 // Note: cross-origin iframes don't reliably emit `error`, so the host check and
 // the timeout are the real fallback paths — `onIframeError` is best-effort only. A player
@@ -27,7 +26,6 @@ export function useEmbedFallback(
   active: string,
   setActive: (id: string) => void,
   embedKey: string,
-  enabled: boolean,
 ): UseEmbedFallbackResult {
   const [tried, setTried] = useState<Set<string>>(() => new Set([active]))
   const [lastKey, setLastKey] = useState(embedKey)
@@ -63,7 +61,6 @@ export function useEmbedFallback(
   useEffect(() => {
     loadedRef.current = false
     clearTimer()
-    if (!enabled) return
     timerRef.current = window.setTimeout(advance, LOAD_TIMEOUT_MS)
 
     // An unreachable host still fires the iframe's `load` (for the browser's own error
@@ -84,7 +81,7 @@ export function useEmbedFallback(
       clearTimer()
       controller.abort()
     }
-  }, [embedKey, source, advance, enabled])
+  }, [embedKey, source, advance])
 
   const reset = useCallback(() => {
     setTried(new Set([active]))

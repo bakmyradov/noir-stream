@@ -21,15 +21,15 @@ Single-page React 19 app (strict TypeScript) that streams movies/TV by embedding
 
 **Data flow:** TMDB API ([src/api.ts](src/api.ts)) supplies metadata (search, movie/tv/season details, trending). The user picks a title; the page renders an `<iframe>` whose `src` is built by one of the providers in [src/sources.ts](src/sources.ts) keyed by TMDB id (and season/episode for TV). Sources are interchangeable — each exports `movie(id)` and `tv(id, s, e)` URL builders. `DEFAULT_SOURCE` controls the initial pick. A player's origin must also be in the `frame-src` policy in [index.html](index.html); `pnpm test` checks that they match.
 
-**Accounts and library:** Supabase handles sign-in ([src/auth/](src/auth/)) and stores the watchlist and history in one `library` table ([src/library/](src/library/)). Save only the columns that changed, through `writeChange`: the local copy of a row can be stale or not loaded yet. Table definitions and access rules live only in the Supabase dashboard.
+**Accounts and library:** Supabase handles sign-in ([src/auth/](src/auth/)) and stores the watchlist and history in one `library` table ([src/library/](src/library/)). Save only the columns that changed, through `writeChange`, and clear them through `clearChange`: the local copy of a row can be stale or not loaded yet. Table definitions and access rules live only in the Supabase dashboard.
 
 **Routing:** [src/App.tsx](src/App.tsx) uses `react-router-dom` v7 with `/`, `/movie/:id`, `/tv/:id`, `/person/:id`, `/search`, `/discover`, `/auth` and `/library` (signed-in only). Pages live in [src/pages/](src/pages/); shared components in [src/components/](src/components/).
 
-**PWA:** [src/sw.ts](src/sw.ts) is a custom service worker registered via `vite-plugin-pwa` in `injectManifest` strategy ([vite.config.ts](vite.config.ts)). It precaches the app shell and falls back to it offline. It can't block ad redirects from the player iframes: browsers don't show a service worker navigations to other origins. Iframe `sandbox` attributes don't work either, because most players refuse to run in one (see commit e54e98d). [SourceSelector](src/components/SourceSelector.tsx) recommends an ad blocker instead.
+**PWA:** [src/sw.ts](src/sw.ts) is a custom service worker registered via `vite-plugin-pwa` in `injectManifest` strategy ([vite.config.ts](vite.config.ts)). It precaches the app shell and falls back to it offline. It can't block ad redirects from the player iframes: browsers don't show a service worker navigations to other origins. Iframe `sandbox` attributes don't work either, because most players refuse to run in one (see commit e54e98d). [SourceSelector](src/components/SourceSelector.tsx) recommends an ad blocker instead. The rewrite in [vercel.json](vercel.json) must skip `/assets/`: a missing script has to be a 404, not the HTML page, or open tabs break after a deploy.
 
 **Build/deploy:** Vercel (see [vercel.json](vercel.json)), with `@vercel/analytics` and `@vercel/speed-insights` wired in.
 
 ## Notes
 
 - The repo-root [/Users/batyrakmyradov/CLAUDE.md](../../CLAUDE.md) describes a different project (Tuum monorepo) and does **not** apply here — this project is a plain Vite + React app, no NX, no Tanstack Query.
-- PWA assets are generated via `@vite-pwa/assets-generator` (no script wired in package.json; run via `pnpm exec pwa-assets-generator` if regenerating icons).
+- PWA icons were generated with `@vite-pwa/assets-generator`, which is not installed; use `pnpm dlx @vite-pwa/assets-generator` to regenerate them.

@@ -1,18 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { getTVShow, getSeason, IMG } from '../api'
 import { PageError, PageLoading } from '../components/PageState'
 import Topbar from '../components/Topbar'
-import SourceSelector from '../components/SourceSelector'
+import Player from '../components/Player'
 import DetailHero from '../components/DetailHero'
 import DetailSection from '../components/DetailSection'
 import CastRow from '../components/CastRow'
 import { GenreLinks, PeopleLine } from '../components/CreditLinks'
 import { PosterRow } from '../components/PosterCard'
 import HeartButton from '../components/HeartButton'
-import { DEFAULT_SOURCE } from '../sources'
-import { useEmbedFallback } from '../hooks/useEmbedFallback'
 import { useLibrary } from '../library/useLibrary'
+import { plural } from '../media'
 import type { ActiveEpisode, Episode, SeasonSummary, TVDetails } from '../types'
 
 export default function TVPage() {
@@ -27,18 +26,19 @@ export default function TVPage() {
   const [loadingEps, setLoadingEps] = useState(false)
   const [episodesError, setEpisodesError] = useState(false)
   const [episodesRetry, setEpisodesRetry] = useState(0)
-  const [sourceId, setSourceId] = useState(DEFAULT_SOURCE)
-  const { recordEpisode } = useLibrary()
+  const { recordEpisode, loading: libraryLoading } = useLibrary()
   const [searchParams, setSearchParams] = useSearchParams()
   const pendingPreselectRef = useRef<{ s: number; e: number } | null>(null)
+  // The episode was opened from the URL and isn't in the history yet.
+  const unrecordedRef = useRef(false)
 
   useEffect(() => {
     if (!id) return
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setActiveEp(null)
+    unrecordedRef.current = false
     setShow(null)
     setFailed(false)
-    setSourceId(DEFAULT_SOURCE)
 
     const sParam = Number(searchParams.get('s'))
     const eParam = Number(searchParams.get('e'))
@@ -82,6 +82,7 @@ export default function TVPage() {
         if (preselect && preselect.s === activeSeason) {
           const match = eps.find((ep) => ep.episode_number === preselect.e)
           if (match) {
+            unrecordedRef.current = true
             setActiveEp({ season: match.season_number, episode: match.episode_number, name: match.name })
           }
           pendingPreselectRef.current = null
@@ -99,22 +100,30 @@ export default function TVPage() {
     return () => controller.abort()
   }, [id, activeSeason, episodesRetry])
 
+  function record(season: number, episode: number) {
+    if (!id || !show) return
+    unrecordedRef.current = false
+    void recordEpisode(
+      { tmdb_id: Number(id), media_type: 'tv', title: show.name, poster_path: show.poster_path },
+      season,
+      episode,
+    )
+  }
+
+  // Resuming from a link plays without a click, so save it here. Wait for the library:
+  // before that the user may be unknown, and the loaded rows would overwrite this one.
+  const recordResumed = useEffectEvent(record)
+  useEffect(() => {
+    if (unrecordedRef.current && activeEp && show && !libraryLoading) {
+      recordResumed(activeEp.season, activeEp.episode)
+    }
+  }, [activeEp, show, libraryLoading])
+
   function playEpisode(ep: Episode) {
     setActiveEp({ season: ep.season_number, episode: ep.episode_number, name: ep.name })
     // The page scrolls inside <body>, not the window (see ScrollManager in App.tsx).
     document.body.scrollTo({ top: 0, behavior: 'smooth' })
-    if (id && show) {
-      void recordEpisode(
-        {
-          tmdb_id: Number(id),
-          media_type: 'tv',
-          title: show.name,
-          poster_path: show.poster_path,
-        },
-        ep.season_number,
-        ep.episode_number,
-      )
-    }
+    record(ep.season_number, ep.episode_number)
     // Clear ?s=&e= query params once the user navigates around inside the page
     if (searchParams.has('s') || searchParams.has('e')) {
       const next = new URLSearchParams(searchParams)
@@ -124,21 +133,12 @@ export default function TVPage() {
     }
   }
 
-  const embedKey = activeEp ? `tv-${id}-${activeEp.season}-${activeEp.episode}` : `tv-${id}-idle`
-  const { source, remaining, total, onIframeLoad, onIframeError, reset } = useEmbedFallback(
-    sourceId,
-    setSourceId,
-    embedKey,
-    activeEp !== null,
-  )
-
   if (!id) return null
   if (failed) return <PageError onRetry={() => setAttempt((n) => n + 1)} />
   if (!show) return <PageLoading />
 
   const year = (show.first_air_date || '').slice(0, 4)
   const rating = show.vote_average ? show.vote_average.toFixed(1) : null
-  const embedUrl = activeEp ? source.tv(id, activeEp.season, activeEp.episode) : null
 
   return (
     <div className="min-h-svh bg-bg animate-fade-in">
@@ -146,31 +146,12 @@ export default function TVPage() {
 
       {!activeEp && <DetailHero backdropPath={show.backdrop_path} />}
 
-      {activeEp && embedUrl && (
-        <>
-          {/* Clear the fixed Topbar so the embed's own top controls stay clickable */}
-          <div className="w-full aspect-video bg-black overflow-hidden mt-[60px] max-[600px]:mt-[52px]">
-            {/* Cross-origin iframes don't reliably emit `error`; the watchdog
-                inside useEmbedFallback is the primary fallback path. */}
-            <iframe
-              key={`${id}-${activeEp.season}-${activeEp.episode}-${sourceId}`}
-              src={embedUrl}
-              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-              allowFullScreen
-              referrerPolicy="strict-origin-when-cross-origin"
-              title={`${show.name} S${activeEp.season}E${activeEp.episode}`}
-              onLoad={onIframeLoad}
-              onError={onIframeError}
-              className="size-full border-none block"
-            />
-          </div>
-          <SourceSelector
-            active={sourceId}
-            remaining={remaining}
-            total={total}
-            onChange={(id) => { setSourceId(id); reset() }}
-          />
-        </>
+      {activeEp && (
+        <Player
+          mediaKey={`tv-${id}-${activeEp.season}-${activeEp.episode}`}
+          title={`${show.name} S${activeEp.season}E${activeEp.episode}`}
+          urlFor={(source) => source.tv(id, activeEp.season, activeEp.episode)}
+        />
       )}
 
       <div
@@ -193,7 +174,7 @@ export default function TVPage() {
           </h1>
           <div className="flex flex-wrap items-center gap-3 mb-4 text-xs text-fg-muted tracking-[0.06em] uppercase">
             {year && <span>{year}</span>}
-            {show.number_of_seasons && <span>{show.number_of_seasons} Seasons</span>}
+            {!!show.number_of_seasons && <span>{plural(show.number_of_seasons, 'Season')}</span>}
             {rating && (
               <span className="flex items-center gap-1.5 text-accent font-normal">
                 <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
@@ -257,7 +238,7 @@ export default function TVPage() {
             Failed to load episodes.{' '}
             <button
               onClick={() => setEpisodesRetry((n) => n + 1)}
-              className="text-accent underline-offset-2 hover:underline cursor-pointer bg-transparent border-none p-0 font-inherit"
+              className="text-accent underline-offset-2 hover:underline cursor-pointer bg-transparent border-none p-0"
             >
               Try again
             </button>
@@ -299,7 +280,7 @@ export default function TVPage() {
                     <span className="text-[13px] font-normal text-fg leading-tight">
                       {ep.name}
                     </span>
-                    {ep.runtime && (
+                    {!!ep.runtime && (
                       <span className="text-[11px] text-fg-muted font-light">{ep.runtime} min</span>
                     )}
                   </div>

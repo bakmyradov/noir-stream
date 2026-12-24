@@ -4,7 +4,6 @@ import { supabase } from '../lib/supabase'
 
 export interface AuthContextValue {
   user: User | null
-  session: Session | null
   loading: boolean
   signInWithPassword: (email: string, password: string) => Promise<{ error: string | null }>
   signUpWithPassword: (
@@ -44,7 +43,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value: AuthContextValue = {
     user: session?.user ?? null,
-    session,
     loading,
     async signInWithPassword(email, password) {
       const { error } = await supabase.auth.signInWithPassword({ email, password })

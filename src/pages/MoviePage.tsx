@@ -3,15 +3,13 @@ import { useParams } from 'react-router-dom'
 import { getMovie, IMG } from '../api'
 import { PageError, PageLoading } from '../components/PageState'
 import Topbar from '../components/Topbar'
-import SourceSelector from '../components/SourceSelector'
+import Player from '../components/Player'
 import DetailHero from '../components/DetailHero'
 import DetailSection from '../components/DetailSection'
 import CastRow from '../components/CastRow'
 import { GenreLinks, PeopleLine } from '../components/CreditLinks'
 import { PosterRow } from '../components/PosterCard'
 import HeartButton from '../components/HeartButton'
-import { DEFAULT_SOURCE } from '../sources'
-import { useEmbedFallback } from '../hooks/useEmbedFallback'
 import { useLibrary } from '../library/useLibrary'
 import type { MovieDetails } from '../types'
 
@@ -21,7 +19,6 @@ export default function MoviePage() {
   const [attempt, setAttempt] = useState(0)
   const [movie, setMovie] = useState<MovieDetails | null>(null)
   const [playing, setPlaying] = useState(false)
-  const [sourceId, setSourceId] = useState(DEFAULT_SOURCE)
   const { recordOpen } = useLibrary()
 
   useEffect(() => {
@@ -30,7 +27,6 @@ export default function MoviePage() {
     setPlaying(false)
     setMovie(null)
     setFailed(false)
-    setSourceId(DEFAULT_SOURCE)
     const controller = new AbortController()
     getMovie(id, controller.signal)
       .then(setMovie)
@@ -41,20 +37,12 @@ export default function MoviePage() {
     return () => controller.abort()
   }, [id, attempt])
 
-  const { source, remaining, total, onIframeLoad, onIframeError, reset } = useEmbedFallback(
-    sourceId,
-    setSourceId,
-    `movie-${id}`,
-    playing,
-  )
-
   if (!id) return null
   if (failed) return <PageError onRetry={() => setAttempt((n) => n + 1)} />
   if (!movie) return <PageLoading />
 
   const year = (movie.release_date || '').slice(0, 4)
   const rating = movie.vote_average ? movie.vote_average.toFixed(1) : null
-  const embedUrl = source.movie(id)
   const directors = (movie.credits?.crew ?? []).filter((c) => c.job === 'Director')
   const cast = movie.credits?.cast ?? []
   const recommendations = movie.recommendations ?? []
@@ -66,30 +54,7 @@ export default function MoviePage() {
       {!playing && <DetailHero backdropPath={movie.backdrop_path} />}
 
       {playing && (
-        <>
-          {/* Clear the fixed Topbar so the embed's own top controls stay clickable */}
-          <div className="w-full aspect-video bg-black overflow-hidden mt-[60px] max-[600px]:mt-[52px]">
-            {/* Cross-origin iframes don't reliably emit `error`; the watchdog
-                inside useEmbedFallback is the primary fallback path. */}
-            <iframe
-              key={`${id}-${sourceId}`}
-              src={embedUrl}
-              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-              allowFullScreen
-              referrerPolicy="strict-origin-when-cross-origin"
-              title={movie.title}
-              onLoad={onIframeLoad}
-              onError={onIframeError}
-              className="size-full border-none block"
-            />
-          </div>
-          <SourceSelector
-            active={sourceId}
-            remaining={remaining}
-            total={total}
-            onChange={(id) => { setSourceId(id); reset() }}
-          />
-        </>
+        <Player mediaKey={`movie-${id}`} title={movie.title} urlFor={(source) => source.movie(id)} />
       )}
 
       <div
@@ -112,7 +77,7 @@ export default function MoviePage() {
           </h1>
           <div className="flex flex-wrap items-center gap-3 mb-4 text-xs text-fg-muted tracking-[0.06em] uppercase">
             {year && <span>{year}</span>}
-            {movie.runtime && <span>{movie.runtime} min</span>}
+            {!!movie.runtime && <span>{movie.runtime} min</span>}
             {rating && (
               <span className="flex items-center gap-1.5 text-accent font-normal">
                 <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
@@ -140,7 +105,7 @@ export default function MoviePage() {
                   poster_path: movie.poster_path,
                 })
               }}
-              className="inline-flex items-center gap-2.5 bg-accent text-bg-[#080810] border-none rounded-[2px] px-9 py-3 font-sans text-xs font-medium tracking-widest uppercase cursor-pointer mt-6 self-start transition-[filter,transform] duration-200 hover:brightness-110 hover:-translate-y-px"
+              className="inline-flex items-center gap-2.5 bg-accent text-bg border-none rounded-[2px] px-9 py-3 font-sans text-xs font-medium tracking-widest uppercase cursor-pointer mt-6 self-start transition-[filter,transform] duration-200 hover:brightness-110 hover:-translate-y-px"
             >
               <svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor">
                 <path d="M1 1l8 5L1 11V1z"/>

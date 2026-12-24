@@ -16,33 +16,26 @@ self.addEventListener('install', (event) => {
   )
 })
 
+// Drop everything that isn't part of this build, so old deploys don't pile up.
+async function removeOldFiles() {
+  const keep = new Set(MANIFEST.map((e) => new URL(e.url, self.location.href).href))
+  const cache = await caches.open(CACHE)
+  const requests = await cache.keys()
+  await Promise.all(requests.filter((r) => !keep.has(r.url)).map((r) => cache.delete(r)))
+}
+
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))),
-      )
-      .then(() => self.clients.claim()),
-  )
+  event.waitUntil(removeOldFiles().then(() => self.clients.claim()))
 })
 
-// Network-first for HTML so users get fresh markup on every navigation, with
-// the cached shell as offline fallback.
+// Network-first for HTML so users get fresh markup on every navigation. Every route is
+// the same index.html, so the precached copy covers all of them offline.
 async function networkFirst(req: Request): Promise<Response> {
   try {
-    const fresh = await fetch(req)
-    if (fresh.ok) {
-      const cache = await caches.open(CACHE)
-      cache.put(req, fresh.clone()).catch(() => {})
-    }
-    return fresh
+    return await fetch(req)
   } catch {
-    const cached = await caches.match(req)
-    if (cached) return cached
     const shell = await caches.match('/index.html')
-    if (shell) return shell
-    return new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } })
+    return shell ?? new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } })
   }
 }
 

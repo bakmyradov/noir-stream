@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { useLibrary } from '../library/useLibrary'
+import { resumeHref, resumeLabel } from '../library/resume'
 import { IMG } from '../api'
 
 export default function ContinueWatchingRow() {
@@ -22,19 +23,11 @@ export default function ContinueWatchingRow() {
       <div className="flex gap-2.5 flex-wrap justify-center">
         {recent.map((it) => {
           const poster = IMG.poster(it.poster_path)
-          const href =
-            it.media_type === 'tv' && it.last_season && it.last_episode
-              ? `/tv/${it.tmdb_id}?s=${it.last_season}&e=${it.last_episode}`
-              : `/${it.media_type}/${it.tmdb_id}`
           const label = it.title ?? `${it.media_type} ${it.tmdb_id}`
-          const subtitle =
-            it.media_type === 'tv' && it.last_season && it.last_episode
-              ? `S${it.last_season} · E${it.last_episode}`
-              : null
           return (
             <Link
               key={`${it.media_type}-${it.tmdb_id}`}
-              to={href}
+              to={resumeHref(it)}
               title={label}
               aria-label={label}
               className="relative w-[72px] h-[104px] rounded-[2px] overflow-hidden cursor-pointer bg-bg3 border border-white/6 transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-[0_12px_30px_rgba(0,0,0,0.6)] focus-visible:outline-none focus-visible:border-accent block"
@@ -47,7 +40,7 @@ export default function ContinueWatchingRow() {
                 </div>
               )}
               <div className="absolute inset-x-0 bottom-0 pt-5 px-1.5 pb-1.5 bg-linear-to-b from-transparent to-black/85 text-[8px] tracking-[0.04em] text-fg/70 text-center leading-tight font-sans">
-                {subtitle ?? label}
+                {resumeLabel(it) ?? label}
               </div>
             </Link>
           )
