@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom'
 import { useAuth } from './auth/useAuth'
+import TabBar from './components/TabBar'
 import { PageLoading } from './components/PageState'
 
 const Home = lazy(() => import('./pages/Home'))
@@ -37,7 +38,8 @@ function ScrollManager() {
     if (navigationType === 'POP') {
       body.scrollTop = scrollPositions.get(key) ?? 0
     } else {
-      if (pathname !== lastPathname.current) body.scrollTop = 0
+      // Home has no filters, so a link to it from itself (logo, Home) means "back to top".
+      if (pathname !== lastPathname.current || pathname === '/') body.scrollTop = 0
       // Filter changes replace the history entry under a new key; carry the offset over.
       scrollPositions.set(key, body.scrollTop)
     }
@@ -85,6 +87,10 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
+      <Routes>
+        <Route path="/auth" element={null} />
+        <Route path="*" element={<TabBar />} />
+      </Routes>
     </BrowserRouter>
   )
 }

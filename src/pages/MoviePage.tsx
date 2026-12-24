@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useEffect, useEffectEvent, useState } from 'react'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { getMovie, IMG } from '../api'
 import { PageError, PageLoading } from '../components/PageState'
 import Topbar from '../components/Topbar'
@@ -8,9 +8,13 @@ import DetailHero from '../components/DetailHero'
 import DetailSection from '../components/DetailSection'
 import CastRow from '../components/CastRow'
 import { GenreLinks, PeopleLine } from '../components/CreditLinks'
-import { PosterRow } from '../components/PosterCard'
+import { PosterGrid, ResultCard, SHORT_GRID_SIZE, shortGridItem } from '../components/PosterCard'
 import HeartButton from '../components/HeartButton'
+import Overview from '../components/Overview'
+import PlayButton from '../components/PlayButton'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { useLibrary } from '../library/useLibrary'
+import { resultKey } from '../media'
 import type { MovieDetails } from '../types'
 
 export default function MoviePage() {
@@ -19,12 +23,16 @@ export default function MoviePage() {
   const [attempt, setAttempt] = useState(0)
   const [movie, setMovie] = useState<MovieDetails | null>(null)
   const [playing, setPlaying] = useState(false)
-  const { recordOpen } = useLibrary()
+  const { recordOpen, loading: libraryLoading } = useLibrary()
+  // Continue watching links here with ?play=1.
+  const [searchParams] = useSearchParams()
+  const autoplay = searchParams.has('play')
 
+  usePageTitle(movie?.title)
   useEffect(() => {
     if (!id) return
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPlaying(false)
+    setPlaying(autoplay)
     setMovie(null)
     setFailed(false)
     const controller = new AbortController()
@@ -35,7 +43,24 @@ export default function MoviePage() {
         setFailed(true)
       })
     return () => controller.abort()
-  }, [id, attempt])
+  }, [id, attempt, autoplay])
+
+  function record() {
+    if (!movie) return
+    void recordOpen({
+      tmdb_id: movie.id,
+      media_type: 'movie',
+      title: movie.title,
+      poster_path: movie.poster_path,
+    })
+  }
+
+  // Playing from a link has no click to save it, so do it here once the library has
+  // loaded: before that, the loaded rows would overwrite this one.
+  const recordAutoplay = useEffectEvent(record)
+  useEffect(() => {
+    if (autoplay && movie && !libraryLoading) recordAutoplay()
+  }, [autoplay, movie, libraryLoading])
 
   if (!id) return null
   if (failed) return <PageError onRetry={() => setAttempt((n) => n + 1)} />
@@ -49,7 +74,7 @@ export default function MoviePage() {
 
   return (
     <div className="min-h-svh bg-bg animate-fade-in">
-      <Topbar collapsibleSearch />
+      <Topbar />
 
       {!playing && <DetailHero backdropPath={movie.backdrop_path} />}
 
@@ -62,7 +87,7 @@ export default function MoviePage() {
           playing ? 'mt-0 pt-8' : 'mt-[-180px] max-[600px]:mt-[-100px]'
         }`}
       >
-        <div className="shrink-0">
+        <div className="shrink-0 max-[600px]:hidden">
           {IMG.poster(movie.poster_path) && (
             <img
               src={IMG.poster(movie.poster_path) ?? undefined}
@@ -75,7 +100,7 @@ export default function MoviePage() {
           <h1 className="font-heading text-[52px] font-normal leading-[1.05] tracking-[-0.01em] text-fg mb-3.5 max-[600px]:text-4xl">
             {movie.title}
           </h1>
-          <div className="flex flex-wrap items-center gap-3 mb-4 text-xs text-fg-muted tracking-[0.06em] uppercase">
+          <div className="flex flex-wrap items-center gap-3 mb-4 text-xs text-fg-muted">
             {year && <span>{year}</span>}
             {!!movie.runtime && <span>{movie.runtime} min</span>}
             {rating && (
@@ -88,30 +113,17 @@ export default function MoviePage() {
             )}
             <GenreLinks genres={movie.genres} type="movie" />
           </div>
-          {movie.overview && (
-            <p className="text-sm leading-[1.75] text-fg-muted max-w-[560px] font-light mt-4">
-              {movie.overview}
-            </p>
-          )}
+          {movie.overview && <Overview text={movie.overview} />}
           <PeopleLine label="Directed by" people={directors} />
           <div className="flex items-center gap-2.5 self-start">
-            <button
+            <PlayButton
               onClick={() => {
                 setPlaying(true)
-                void recordOpen({
-                  tmdb_id: Number(id),
-                  media_type: 'movie',
-                  title: movie.title,
-                  poster_path: movie.poster_path,
-                })
+                record()
               }}
-              className="inline-flex items-center gap-2.5 bg-accent text-bg border-none rounded-[2px] px-9 py-3 font-sans text-xs font-medium tracking-widest uppercase cursor-pointer mt-6 self-start transition-[filter,transform] duration-200 hover:brightness-110 hover:-translate-y-px"
             >
-              <svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor">
-                <path d="M1 1l8 5L1 11V1z"/>
-              </svg>
-              {playing ? 'Now Playing' : 'Play Now'}
-            </button>
+              {playing ? 'Now playing' : 'Play'}
+            </PlayButton>
             <HeartButton
               snapshot={{
                 tmdb_id: Number(id),
@@ -132,7 +144,11 @@ export default function MoviePage() {
 
       {recommendations.length > 0 && (
         <DetailSection label="More like this">
-          <PosterRow label="More like this" items={recommendations} />
+          <PosterGrid>
+            {recommendations.slice(0, SHORT_GRID_SIZE).map((item) => (
+              <ResultCard key={resultKey(item)} item={item} className={shortGridItem} />
+            ))}
+          </PosterGrid>
         </DetailSection>
       )}
     </div>

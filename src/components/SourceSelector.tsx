@@ -14,7 +14,7 @@ export default function SourceSelector({ active, onChange, remaining, total }: S
   const showStatus = total !== undefined && tried > 1
   return (
     <div className="flex flex-wrap items-center gap-1.5 px-12 py-2.5 bg-bg2 border-b border-white/5 max-[600px]:px-5">
-      <span className="text-[9px] uppercase tracking-[0.15em] text-fg-muted mr-1.5 shrink-0">
+      <span className="text-[14px] text-fg-muted mr-1.5 shrink-0">
         Source
       </span>
       {SOURCES.map((s) => {
@@ -24,7 +24,7 @@ export default function SourceSelector({ active, onChange, remaining, total }: S
             key={s.id}
             onClick={() => onChange(s.id)}
             title={s.badge}
-            className={`flex items-center gap-1.5 px-3.5 py-1 rounded-[2px] border text-[11px] tracking-[0.04em] cursor-pointer transition-all duration-150 ${
+            className={`flex items-center gap-1.5 px-3.5 py-1 rounded-[2px] border text-[14px] cursor-pointer transition-all duration-150 ${
               isActive
                 ? 'bg-accent/10 border-accent2 text-accent'
                 : 'bg-transparent border-white/10 text-fg-muted hover:border-white/20 hover:text-fg'
@@ -32,7 +32,7 @@ export default function SourceSelector({ active, onChange, remaining, total }: S
           >
             {s.name}
             <span
-              className={`text-[0.68rem] font-semibold px-[5px] py-px rounded-[2px] ${
+              className={`text-[12px] font-semibold px-[5px] py-px rounded-[2px] ${
                 s.badge === '4K' ? 'text-accent' : ''
               } ${isActive ? 'bg-accent/15' : 'bg-white/8'}`}
             >
@@ -45,12 +45,12 @@ export default function SourceSelector({ active, onChange, remaining, total }: S
         <span
           role="status"
           aria-live="polite"
-          className="ml-auto text-[10px] tracking-[0.1em] uppercase text-fg-muted"
+          className="ml-auto text-[14px] text-fg-muted"
         >
           Trying source {tried} / {total}
         </span>
       )}
-      <p className="basis-full text-[11px] text-fg-muted">
+      <p className="basis-full text-[14px] text-fg-muted">
         Players are third-party and may show ads or popups. We recommend using an ad blocker.
       </p>
     </div>

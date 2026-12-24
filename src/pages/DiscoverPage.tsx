@@ -14,9 +14,10 @@ import {
   readDiscoverFilters,
 } from '../filters'
 import { useEntityNames } from '../hooks/useEntityNames'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { usePaged } from '../hooks/usePaged'
 import { useUrlParams } from '../hooks/useUrlParams'
-import { plural, resultKey } from '../media'
+import { plural, resultKey, yearOf } from '../media'
 import type { Genre, MediaSummary, MediaType } from '../types'
 
 const TYPE_TABS: { id: MediaType; label: string }[] = [
@@ -31,6 +32,7 @@ export default function DiscoverPage() {
   const [params, update] = useUrlParams()
   const type: MediaType = params.get('type') === 'tv' ? 'tv' : 'movie'
   const filters = readDiscoverFilters(params, type)
+  usePageTitle('Discover')
   const [showMore, setShowMore] = useState(false)
 
   const results = usePaged<MediaSummary>(
@@ -85,7 +87,7 @@ export default function DiscoverPage() {
       <Topbar />
       <div className="px-12 pt-[100px] pb-15 max-[600px]:px-5 max-[600px]:pt-[80px]">
         <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
-          <h1 className="font-heading text-[40px] font-normal tracking-[-0.01em] text-fg leading-none max-[600px]:text-3xl">
+          <h1 className="font-heading text-[48px] font-normal tracking-[-0.01em] text-fg leading-none max-[600px]:text-[38px]">
             Discover
           </h1>
           <div className="flex flex-wrap items-end gap-3">
@@ -114,7 +116,7 @@ export default function DiscoverPage() {
                   type="button"
                   aria-pressed={on}
                   onClick={() => toggleGenre(g.id)}
-                  className={`text-[10px] tracking-[0.12em] uppercase border px-3 py-1 rounded-[2px] font-sans font-normal cursor-pointer transition-all duration-200 ${
+                  className={`text-[14px] border px-3 py-1 rounded-[2px] font-sans font-normal cursor-pointer transition-all duration-200 ${
                     on
                       ? 'bg-accent/10 border-accent2 text-accent'
                       : 'border-white/12 text-fg-muted hover:border-white/25 hover:text-fg'
@@ -132,7 +134,7 @@ export default function DiscoverPage() {
           aria-expanded={showMore}
           aria-controls="discover-filters"
           onClick={() => setShowMore((v) => !v)}
-          className="min-[601px]:hidden mb-4 px-4 py-1.5 rounded-[2px] border border-white/12 font-sans text-[11px] tracking-[0.18em] uppercase text-fg-muted cursor-pointer"
+          className="min-[601px]:hidden mb-4 px-4 py-1.5 rounded-[2px] border border-white/12 font-sans text-[14px] text-fg-muted cursor-pointer"
         >
           {showMore ? 'Fewer filters' : 'More filters'}
           {hiddenFilters > 0 && ` (${hiddenFilters})`}
@@ -227,14 +229,14 @@ export default function DiscoverPage() {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-          <p role="status" className="text-[11px] tracking-[0.06em] text-fg-muted min-h-[1lh]">
+          <p role="status" className="text-[14px] text-fg-muted min-h-[1lh]">
             {status}
           </p>
           {activeFilters > 0 && (
             <button
               type="button"
               onClick={() => update(Object.fromEntries(FILTER_PARAMS.map((p) => [p, null])))}
-              className="bg-transparent border-none p-0 text-[11px] tracking-[0.12em] uppercase text-accent cursor-pointer hover:underline underline-offset-2"
+              className="bg-transparent border-none p-0 text-[14px] text-accent cursor-pointer hover:underline underline-offset-2"
             >
               Clear filters
             </button>
@@ -244,7 +246,7 @@ export default function DiscoverPage() {
         {results.items.length > 0 && (
           <PosterGrid>
             {results.items.map((item) => (
-              <ResultCard key={resultKey(item)} item={item} />
+              <ResultCard key={resultKey(item)} item={item} subtitle={yearOf(item)} />
             ))}
           </PosterGrid>
         )}

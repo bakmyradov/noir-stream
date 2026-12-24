@@ -111,7 +111,7 @@ export default function TokenPicker({
         {selected.map((s) => (
           <span
             key={s.id}
-            className="inline-flex items-center gap-1 pl-2 pr-0.5 py-px rounded-[2px] bg-accent/10 border border-accent2/60 text-[11px] text-accent"
+            className="inline-flex items-center gap-1 pl-2 pr-0.5 py-px rounded-[2px] bg-accent/10 border border-accent2/60 text-[14px] text-accent"
           >
             {s.name}
             <button
@@ -168,7 +168,7 @@ export default function TokenPicker({
                   }`}
                 >
                   <span className="truncate">{o.name}</span>
-                  {o.hint && <span className="shrink-0 text-[10px] tracking-[0.08em] text-fg-dim">{o.hint}</span>}
+                  {o.hint && <span className="shrink-0 text-[14px] text-fg-dim">{o.hint}</span>}
                 </li>
               ))}
             </ul>

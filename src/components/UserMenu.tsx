@@ -32,48 +32,33 @@ export default function UserMenu() {
     return (
       <Link
         to={`/auth?redirect=${redirect}`}
-        className="ml-auto shrink-0 inline-flex items-center bg-transparent border border-white/12 text-fg-muted font-sans text-xs font-normal tracking-[0.06em] uppercase px-3.5 py-1.5 rounded-[2px] cursor-pointer transition-[color,border-color,background] duration-200 hover:text-fg hover:border-white/25 hover:bg-white/5"
+        className="shrink-0 inline-flex items-center h-9 px-4.5 rounded-[3px] bg-accent text-bg text-[15px] font-medium transition-[filter] duration-200 hover:brightness-110"
       >
         Sign in
       </Link>
     )
   }
 
-  const display =
-    (user.user_metadata as { display_name?: string } | undefined)?.display_name ?? user.email
-
   return (
-    <div className="ml-auto shrink-0 relative" ref={ref}>
+    <div className="shrink-0 relative" ref={ref}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex items-center gap-2 bg-transparent border border-white/12 px-2 py-1.5 rounded-[2px] cursor-pointer transition-[border-color,background] duration-200 hover:border-white/25 hover:bg-white/5"
+        aria-label="Account"
+        className="flex items-center justify-center size-9 rounded-full bg-accent/15 border border-accent2 text-accent text-[14px] font-medium cursor-pointer transition-colors duration-200 hover:bg-accent/25"
       >
-        <span className="size-7 rounded-full bg-accent/15 border border-accent2 text-accent flex items-center justify-center text-[10px] tracking-widest uppercase font-medium">
-          {initialsFor(user)}
-        </span>
+        {initialsFor(user)}
       </button>
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-[calc(100%+6px)] w-56 bg-[rgba(12,12,20,0.98)] border border-white/10 rounded-[2px] shadow-[0_20px_60px_rgba(0,0,0,0.6)] backdrop-blur-md py-1.5 z-50"
+          className="absolute right-0 top-[calc(100%+6px)] w-max min-w-44 max-w-[calc(100vw-40px)] bg-[rgba(12,12,20,0.98)] border border-white/10 rounded-[2px] shadow-[0_20px_60px_rgba(0,0,0,0.6)] backdrop-blur-md py-1.5 z-50"
         >
-          <div className="px-3.5 py-2 text-[11px] tracking-[0.04em] text-fg-muted truncate border-b border-white/6">
-            {display}
+          <div className="px-3.5 py-2 text-[14px] text-fg-muted truncate border-b border-white/6">
+            {user.email}
           </div>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false)
-              navigate('/library')
-            }}
-            className="w-full text-left px-3.5 py-2 text-xs tracking-[0.06em] uppercase text-fg-muted hover:text-fg hover:bg-white/5 cursor-pointer bg-transparent border-none font-sans"
-          >
-            Library
-          </button>
           <button
             type="button"
             role="menuitem"
@@ -82,7 +67,7 @@ export default function UserMenu() {
               await signOut()
               navigate('/')
             }}
-            className="w-full text-left px-3.5 py-2 text-xs tracking-[0.06em] uppercase text-fg-muted hover:text-fg hover:bg-white/5 cursor-pointer bg-transparent border-none font-sans"
+            className="w-full text-left px-3.5 py-2 text-xs text-fg-muted hover:text-fg hover:bg-white/5 cursor-pointer bg-transparent border-none font-sans"
           >
             Sign out
           </button>

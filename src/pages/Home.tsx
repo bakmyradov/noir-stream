@@ -1,107 +1,84 @@
-import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
+import { TMDB_KEY_PRESENT } from '../api'
+import { useAuth } from '../auth/useAuth'
+import ContinueWatching from '../components/ContinueWatching'
+import GenreTiles from '../components/GenreTiles'
+import { PageLoading } from '../components/PageState'
 import SearchBar from '../components/SearchBar'
-import LogoMark from '../components/LogoMark'
-import UserMenu from '../components/UserMenu'
-import ContinueWatchingRow from '../components/ContinueWatchingRow'
-import { getTrending, IMG, TMDB_KEY_PRESENT } from '../api'
-import type { MediaSummary } from '../types'
+import TitleGrid from '../components/TitleGrid'
+import Topbar from '../components/Topbar'
+
+const popularMovies = <TitleGrid title="Popular movies" to="/discover" list="popularMovies" />
+const popularSeries = <TitleGrid title="Popular series" to="/discover?type=tv" list="popularSeries" />
+const topMovies = <TitleGrid title="Highest rated movies" to="/discover?sort=rating" list="topMovies" />
+const topSeries = <TitleGrid title="Highest rated series" to="/discover?type=tv&sort=rating" list="topSeries" />
 
 export default function Home() {
-  const [featured, setFeatured] = useState<MediaSummary[]>([])
-  const navigate = useNavigate()
+  const { user, loading } = useAuth()
+  // Wait to know who's here, so a signed-in user never sees the guest page flash by.
+  if (loading) return <PageLoading />
+  return user ? <UserHome /> : <GuestHome />
+}
 
-  useEffect(() => {
-    if (!TMDB_KEY_PRESENT) return
-    const controller = new AbortController()
-    getTrending(controller.signal)
-      .then(setFeatured)
-      .catch(() => {})
-    return () => controller.abort()
-  }, [])
-
-  function openItem(item: MediaSummary) {
-    navigate(`/${item.media_type}/${item.id}`)
-  }
-
+function UserHome() {
   return (
-    <div className="relative flex items-center justify-center min-h-svh p-5 bg-[radial-gradient(ellipse_80%_60%_at_50%_40%,#1a1428_0%,var(--color-bg)_70%)] animate-fade-in">
-      <div className="absolute top-5 right-5 z-50 flex">
-        <UserMenu />
-      </div>
-      <div className="text-center w-full max-w-[680px] flex flex-col items-center">
-        <div className="flex flex-col items-center gap-5 mb-[52px]">
-          <div className="text-accent animate-fade-up [animation-delay:0.1s]">
-            <LogoMark size={52} />
-          </div>
-          <div className="flex flex-col items-center self-stretch animate-fade-up [animation-delay:0.3s]">
-            <span className="font-heading font-light text-[72px] tracking-[0.32em] text-fg leading-none uppercase pl-[0.32em] [text-shadow:0_0_60px_rgba(200,170,100,0.08)] max-[600px]:text-[52px]">
-              NOIR
-            </span>
-            <div className="w-0 h-px self-stretch mt-2.5 bg-linear-to-r from-transparent via-accent to-transparent animate-underline-grow" />
-            <span className="text-[9px] tracking-[0.38em] uppercase text-accent font-normal mt-2 opacity-0 animate-[fadeIn_0.6s_ease_1.2s_forwards]">
-              Cinema Streaming
-            </span>
-          </div>
+    <div className="min-h-svh bg-bg">
+      <Topbar />
+      <main className="px-12 pt-[92px] max-[600px]:px-5 max-[600px]:pt-[72px]">
+        <h1 className="sr-only">Home</h1>
+        <MissingKeyNotice />
+        <ContinueWatching />
+        {popularMovies}
+        {topSeries}
+        {popularSeries}
+        {topMovies}
+      </main>
+    </div>
+  )
+}
+
+function GuestHome() {
+  return (
+    <div className="min-h-svh bg-bg">
+      <Topbar hideSearch />
+      <main className="px-12 pt-[128px] max-[600px]:px-5 max-[600px]:pt-[84px]">
+        <MissingKeyNotice />
+        {/* Its own stacking context: suggestions cover the tiles below but not the top bar. */}
+        <div className="relative z-10 mb-14 max-w-[760px] max-[600px]:mb-9">
+          <h1 className="text-[68px] font-normal leading-[1.05] mb-7 max-[600px]:text-[46px] max-[600px]:mb-5">
+            What do you want to watch?
+          </h1>
+          <SearchBar />
+          <p className="mt-4 text-[16px] text-fg-muted">Pick something and press Play. You don’t need an account.</p>
         </div>
-
-        <p className="text-[13px] tracking-[0.04em] text-fg-muted mb-7 font-light animate-fade-up [animation-delay:0.6s]">
-          Search for any film, series or person to begin
-        </p>
-
-        {!TMDB_KEY_PRESENT && (
-          <div
-            role="alert"
-            className="mb-5 px-4 py-2.5 rounded-[2px] border border-red-500/30 bg-red-500/5 text-[12px] tracking-[0.04em] text-red-300/90"
+        <GenreTiles />
+        {popularMovies}
+        <section className="flex items-center justify-between gap-8 mb-16 px-10 py-9 rounded-[3px] bg-bg3 max-[600px]:flex-col max-[600px]:items-start max-[600px]:gap-5 max-[600px]:mb-12 max-[600px]:px-6 max-[600px]:py-7">
+          <div>
+            <h2 className="text-[36px] font-normal leading-[1.15] max-[600px]:text-[30px]">Pick up where you left off</h2>
+            <p className="mt-1.5 text-[16px] text-fg-muted">
+              Sign in and Noir remembers the episode you’re on and keeps a watchlist for you.
+            </p>
+          </div>
+          <Link
+            to="/auth"
+            className="shrink-0 inline-flex items-center h-[46px] px-6.5 rounded-[3px] bg-accent text-bg text-[16px] font-medium transition-[filter] duration-200 hover:brightness-110"
           >
-            Missing <code className="font-mono">VITE_TMDB_API_KEY</code> — search and metadata are unavailable.
-          </div>
-        )}
+            Sign in
+          </Link>
+        </section>
+        {topSeries}
+        {topMovies}
+      </main>
+    </div>
+  )
+}
 
-        <SearchBar autoFocus shortcut />
-
-        <Link
-          to="/discover"
-          className="mt-4 text-[11px] tracking-[0.08em] text-fg-muted hover:text-accent transition-colors duration-200 animate-fade-up [animation-delay:0.9s]"
-        >
-          or browse by genre, year &amp; more →
-        </Link>
-
-        <ContinueWatchingRow />
-
-        {featured.length > 0 && (
-          <div className="mt-[52px] flex flex-col items-center gap-4 animate-fade-up [animation-delay:1.4s] relative z-0">
-            <p className="text-[9px] tracking-[0.25em] uppercase text-fg-dim">Featured</p>
-            <div className="flex gap-2.5">
-              {featured.map((item) => {
-                const title = item.media_type === 'movie' ? item.title : item.name
-                const poster = IMG.poster(item.poster_path)
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => openItem(item)}
-                    title={title}
-                    aria-label={title}
-                    className="relative w-[72px] h-[104px] rounded-[2px] overflow-hidden cursor-pointer bg-bg3 border border-white/6 transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-[0_12px_30px_rgba(0,0,0,0.6)] focus-visible:outline-none focus-visible:border-accent p-0 text-left"
-                  >
-                    {poster ? (
-                      <img src={poster} alt="" className="size-full object-cover saturate-[0.7]" />
-                    ) : (
-                      <div className="size-full flex items-center justify-center font-heading text-2xl text-fg-muted">
-                        {(title || '?')[0]}
-                      </div>
-                    )}
-                    <div className="absolute inset-x-0 bottom-0 pt-5 px-1.5 pb-1.5 bg-linear-to-b from-transparent to-black/85 text-[8px] tracking-[0.04em] text-fg/70 text-center leading-tight font-sans">
-                      {title}
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        )}
-      </div>
+function MissingKeyNotice() {
+  if (TMDB_KEY_PRESENT) return null
+  return (
+    <div role="alert" className="mb-8 px-4 py-2.5 rounded-[2px] border border-red-500/30 bg-red-500/5 text-[14px] text-red-300/90">
+      Missing <code className="font-mono">VITE_TMDB_API_KEY</code>. Search and title lists are unavailable.
     </div>
   )
 }

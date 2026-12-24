@@ -160,6 +160,7 @@ export interface Episode {
   still_path: string | null
   runtime?: number | null
   overview?: string
+  air_date?: string | null
 }
 
 export interface SeasonDetails {
@@ -179,5 +180,4 @@ export interface Source {
 export interface ActiveEpisode {
   season: number
   episode: number
-  name: string
 }

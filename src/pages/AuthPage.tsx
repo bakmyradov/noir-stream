@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { safeRedirect } from '../auth/safeRedirect'
 import { useAuth } from '../auth/useAuth'
+import { usePageTitle } from '../hooks/usePageTitle'
 import LogoMark from '../components/LogoMark'
 
 type Mode = 'signin' | 'signup'
@@ -12,6 +13,7 @@ export default function AuthPage() {
   const [params] = useSearchParams()
   const redirect = safeRedirect(params.get('redirect'), window.location.origin)
 
+  usePageTitle('Sign in')
   const [mode, setMode] = useState<Mode>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -79,7 +81,7 @@ export default function AuthPage() {
                 setError(null)
                 setInfo(null)
               }}
-              className={`px-4 py-1.5 rounded-[2px] border font-sans text-[11px] tracking-[0.18em] uppercase cursor-pointer transition-all duration-200 ${
+              className={`px-4 py-1.5 rounded-[2px] border font-sans text-[14px] cursor-pointer transition-all duration-200 ${
                 mode === m
                   ? 'bg-accent/10 border-accent2 text-accent'
                   : 'border-white/10 text-fg-muted hover:border-white/22 hover:text-fg'
@@ -93,7 +95,7 @@ export default function AuthPage() {
         <button
           type="button"
           onClick={onGoogle}
-          className="w-full flex items-center justify-center gap-3 bg-white/5 border border-white/12 text-fg px-5 py-3 rounded-[2px] font-sans text-xs tracking-[0.08em] uppercase cursor-pointer transition-[background,border-color] duration-200 hover:bg-white/8 hover:border-white/22"
+          className="w-full flex items-center justify-center gap-3 bg-white/5 border border-white/12 text-fg px-5 py-3 rounded-[2px] font-sans text-xs cursor-pointer transition-[background,border-color] duration-200 hover:bg-white/8 hover:border-white/22"
         >
           <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden>
             <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.7-6.1 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/>
@@ -106,7 +108,7 @@ export default function AuthPage() {
 
         <div className="flex items-center gap-3 my-6 w-full">
           <div className="flex-1 h-px bg-white/8" />
-          <span className="text-[9px] tracking-[0.25em] uppercase text-fg-dim">or</span>
+          <span className="text-[14px] text-fg-dim">or</span>
           <div className="flex-1 h-px bg-white/8" />
         </div>
 
@@ -142,18 +144,18 @@ export default function AuthPage() {
           />
 
           {error && (
-            <div role="alert" className="text-[12px] text-red-300/90 tracking-[0.04em]">
+            <div role="alert" className="text-[14px] text-red-300/90">
               {error}
             </div>
           )}
           {info && (
-            <div className="text-[12px] text-accent tracking-[0.04em]">{info}</div>
+            <div className="text-[14px] text-accent">{info}</div>
           )}
 
           <button
             type="submit"
             disabled={submitting}
-            className="mt-2 inline-flex items-center justify-center bg-accent text-bg border-none rounded-[2px] px-9 py-3 font-sans text-xs font-medium tracking-widest uppercase cursor-pointer transition-[filter,transform] duration-200 hover:brightness-110 hover:-translate-y-px disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
+            className="mt-2 inline-flex items-center justify-center bg-accent text-bg border-none rounded-[2px] px-9 py-3 font-sans text-xs font-medium cursor-pointer transition-[filter,transform] duration-200 hover:brightness-110 hover:-translate-y-px disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
           >
             {submitting ? 'Working…' : mode === 'signin' ? 'Sign in' : 'Create account'}
           </button>

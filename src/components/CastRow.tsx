@@ -26,9 +26,9 @@ export default function CastRow({ cast }: { cast: CastMember[] }) {
                 )}
               </div>
               <div className="flex flex-col px-0.5">
-                <span className="text-[12px] text-fg leading-tight line-clamp-2">{member.name}</span>
+                <span className="text-[14px] text-fg leading-tight line-clamp-2">{member.name}</span>
                 {member.character && (
-                  <span className="text-[11px] text-fg-muted leading-tight mt-0.5 line-clamp-2">{member.character}</span>
+                  <span className="text-[14px] text-fg-muted leading-tight mt-0.5 line-clamp-2">{member.character}</span>
                 )}
               </div>
             </Link>

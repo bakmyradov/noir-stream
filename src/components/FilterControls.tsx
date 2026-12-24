@@ -1,4 +1,4 @@
-export const filterLabelClasses = 'text-[9px] tracking-[0.25em] uppercase text-fg-muted'
+export const filterLabelClasses = 'text-[14px] text-fg-muted'
 
 interface FilterSelectProps {
   label: string
@@ -48,7 +48,7 @@ export function SegmentedTabs<T extends string>({ tabs, active, onChange, label 
             type="button"
             aria-pressed={isActive}
             onClick={() => onChange(t.id)}
-            className={`px-4 py-1.5 rounded-[2px] border font-sans text-[11px] tracking-[0.18em] uppercase cursor-pointer transition-all duration-200 ${
+            className={`px-4 py-1.5 rounded-[2px] border font-sans text-[14px] cursor-pointer transition-all duration-200 ${
               isActive
                 ? 'bg-accent/10 border-accent2 text-accent'
                 : 'border-white/10 text-fg-muted hover:border-white/22 hover:text-fg'
@@ -73,10 +73,10 @@ interface ResultsFooterProps {
 /** "Load more" / spinner / retry under a paged results grid. */
 export function ResultsFooter({ loading, error, hasMore, onLoadMore, onRetry }: ResultsFooterProps) {
   const button =
-    'px-6 py-2.5 rounded-[2px] border border-white/12 font-sans text-[11px] tracking-[0.18em] uppercase text-fg-muted cursor-pointer transition-all duration-200 hover:border-white/25 hover:text-fg disabled:cursor-default disabled:opacity-60'
+    'px-6 py-2.5 rounded-[2px] border border-white/12 font-sans text-[14px] text-fg-muted cursor-pointer transition-all duration-200 hover:border-white/25 hover:text-fg disabled:cursor-default disabled:opacity-60'
   if (error) {
     return (
-      <div className="flex flex-col items-center gap-3 py-10 text-[13px] text-fg-muted">
+      <div className="flex flex-col items-center gap-3 py-10 text-[15px] text-fg-muted">
         Couldn’t load results.
         <button type="button" onClick={onRetry} className={button}>
           Try again

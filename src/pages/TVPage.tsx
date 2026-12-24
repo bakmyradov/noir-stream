@@ -4,14 +4,19 @@ import { getTVShow, getSeason, IMG } from '../api'
 import { PageError, PageLoading } from '../components/PageState'
 import Topbar from '../components/Topbar'
 import Player from '../components/Player'
+import EpisodeBar from '../components/EpisodeBar'
 import DetailHero from '../components/DetailHero'
 import DetailSection from '../components/DetailSection'
 import CastRow from '../components/CastRow'
 import { GenreLinks, PeopleLine } from '../components/CreditLinks'
-import { PosterRow } from '../components/PosterCard'
+import { PosterGrid, ResultCard, SHORT_GRID_SIZE, shortGridItem } from '../components/PosterCard'
 import HeartButton from '../components/HeartButton'
+import Overview from '../components/Overview'
+import PlayButton from '../components/PlayButton'
+import { usePageTitle } from '../hooks/usePageTitle'
+import { useNeighbours } from '../hooks/useNeighbours'
 import { useLibrary } from '../library/useLibrary'
-import { plural } from '../media'
+import { plural, resultKey } from '../media'
 import type { ActiveEpisode, Episode, SeasonSummary, TVDetails } from '../types'
 
 export default function TVPage() {
@@ -26,8 +31,10 @@ export default function TVPage() {
   const [loadingEps, setLoadingEps] = useState(false)
   const [episodesError, setEpisodesError] = useState(false)
   const [episodesRetry, setEpisodesRetry] = useState(0)
-  const { recordEpisode, loading: libraryLoading } = useLibrary()
+  const { items, recordEpisode, loading: libraryLoading } = useLibrary()
   const [searchParams, setSearchParams] = useSearchParams()
+  const neighbours = useNeighbours(id, seasons, activeEp)
+  usePageTitle(show ? (activeEp ? `${show.name} S${activeEp.season} E${activeEp.episode}` : show.name) : undefined)
   const pendingPreselectRef = useRef<{ s: number; e: number } | null>(null)
   // The episode was opened from the URL and isn't in the history yet.
   const unrecordedRef = useRef(false)
@@ -83,7 +90,7 @@ export default function TVPage() {
           const match = eps.find((ep) => ep.episode_number === preselect.e)
           if (match) {
             unrecordedRef.current = true
-            setActiveEp({ season: match.season_number, episode: match.episode_number, name: match.name })
+            setActiveEp({ season: match.season_number, episode: match.episode_number })
           }
           pendingPreselectRef.current = null
         }
@@ -119,11 +126,14 @@ export default function TVPage() {
     }
   }, [activeEp, show, libraryLoading])
 
-  function playEpisode(ep: Episode) {
-    setActiveEp({ season: ep.season_number, episode: ep.episode_number, name: ep.name })
+  function play(season: number, episode: number) {
+    // A link's episode that is still loading must not replace the one just picked.
+    pendingPreselectRef.current = null
+    setActiveSeason(season)
+    setActiveEp({ season, episode })
     // The page scrolls inside <body>, not the window (see ScrollManager in App.tsx).
-    document.body.scrollTo({ top: 0, behavior: 'smooth' })
-    record(ep.season_number, ep.episode_number)
+    document.body.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    record(season, episode)
     // Clear ?s=&e= query params once the user navigates around inside the page
     if (searchParams.has('s') || searchParams.has('e')) {
       const next = new URLSearchParams(searchParams)
@@ -133,16 +143,26 @@ export default function TVPage() {
     }
   }
 
+  function playEpisode(ep: Episode) {
+    play(ep.season_number, ep.episode_number)
+  }
+
   if (!id) return null
   if (failed) return <PageError onRetry={() => setAttempt((n) => n + 1)} />
   if (!show) return <PageLoading />
 
   const year = (show.first_air_date || '').slice(0, 4)
+  const saved = items.find((it) => it.media_type === 'tv' && it.tmdb_id === Number(id))
+  const resume =
+    saved?.last_season && saved.last_episode
+      ? { season: saved.last_season, episode: saved.last_episode }
+      : null
+  const start = resume ?? (seasons[0] ? { season: seasons[0].season_number, episode: 1 } : null)
   const rating = show.vote_average ? show.vote_average.toFixed(1) : null
 
   return (
     <div className="min-h-svh bg-bg animate-fade-in">
-      <Topbar collapsibleSearch />
+      <Topbar />
 
       {!activeEp && <DetailHero backdropPath={show.backdrop_path} />}
 
@@ -151,7 +171,9 @@ export default function TVPage() {
           mediaKey={`tv-${id}-${activeEp.season}-${activeEp.episode}`}
           title={`${show.name} S${activeEp.season}E${activeEp.episode}`}
           urlFor={(source) => source.tv(id, activeEp.season, activeEp.episode)}
-        />
+        >
+          <EpisodeBar active={activeEp} neighbours={neighbours} onPlay={playEpisode} />
+        </Player>
       )}
 
       <div
@@ -159,7 +181,7 @@ export default function TVPage() {
           activeEp ? 'mt-0 pt-8' : 'mt-[-180px] max-[600px]:mt-[-100px]'
         }`}
       >
-        <div className="shrink-0">
+        <div className="shrink-0 max-[600px]:hidden">
           {IMG.poster(show.poster_path) && (
             <img
               src={IMG.poster(show.poster_path) ?? undefined}
@@ -172,7 +194,7 @@ export default function TVPage() {
           <h1 className="font-heading text-[52px] font-normal leading-[1.05] tracking-[-0.01em] text-fg mb-3.5 max-[600px]:text-4xl">
             {show.name}
           </h1>
-          <div className="flex flex-wrap items-center gap-3 mb-4 text-xs text-fg-muted tracking-[0.06em] uppercase">
+          <div className="flex flex-wrap items-center gap-3 mb-4 text-xs text-fg-muted">
             {year && <span>{year}</span>}
             {!!show.number_of_seasons && <span>{plural(show.number_of_seasons, 'Season')}</span>}
             {rating && (
@@ -185,31 +207,28 @@ export default function TVPage() {
             )}
             <GenreLinks genres={show.genres} type="tv" />
           </div>
-          {show.overview && (
-            <p className="text-sm leading-[1.75] text-fg-muted max-w-[560px] font-light mt-4">
-              {show.overview}
-            </p>
-          )}
+          {show.overview && <Overview text={show.overview} />}
           <PeopleLine label="Created by" people={show.created_by ?? []} />
-          {activeEp && (
-            <p className="text-[11px] text-accent mt-3 tracking-[0.08em] uppercase">
-              ▶ S{activeEp.season} E{activeEp.episode} — {activeEp.name}
-            </p>
-          )}
-          <HeartButton
-            snapshot={{
-              tmdb_id: Number(id),
-              media_type: 'tv',
-              title: show.name,
-              poster_path: show.poster_path,
-            }}
-          />
+          <div className="flex items-center gap-2.5 self-start">
+            {!activeEp && start && (
+              // Until the library loads, playing S1 E1 could overwrite the saved episode.
+              <PlayButton disabled={libraryLoading} onClick={() => play(start.season, start.episode)}>
+                {resume ? 'Resume' : 'Play'} S{start.season} E{start.episode}
+              </PlayButton>
+            )}
+            <HeartButton
+              snapshot={{
+                tmdb_id: Number(id),
+                media_type: 'tv',
+                title: show.name,
+                poster_path: show.poster_path,
+              }}
+            />
+          </div>
         </div>
       </div>
 
-      <div className="px-12 pb-15 animate-fade-up [animation-delay:0.25s] max-[600px]:px-5 max-[600px]:pb-10">
-        <div className="w-full h-px mt-10 mb-8 opacity-40 bg-linear-to-r from-accent2 to-transparent" />
-        <p className="text-[9px] tracking-[0.3em] uppercase text-accent mb-4">Episodes</p>
+      <DetailSection label="Episodes">
         <div className="flex flex-wrap gap-1.5 mb-8">
           {seasons.map((s) => {
             const isActive = activeSeason === s.season_number
@@ -217,7 +236,7 @@ export default function TVPage() {
               <button
                 key={s.season_number}
                 onClick={() => setActiveSeason(s.season_number)}
-                className={`bg-transparent border font-sans text-xs tracking-[0.06em] uppercase px-4.5 py-1.5 rounded-[2px] cursor-pointer transition-all duration-200 ${
+                className={`bg-transparent border font-sans text-xs px-4.5 py-1.5 rounded-[2px] cursor-pointer transition-all duration-200 ${
                   isActive
                     ? 'bg-accent/10 border-accent2 text-accent'
                     : 'border-white/10 text-fg-muted hover:border-white/22 hover:text-fg'
@@ -230,11 +249,11 @@ export default function TVPage() {
         </div>
 
         {loadingEps ? (
-          <div className="text-fg-muted py-6 text-center text-[13px] tracking-[0.04em]">
+          <div className="text-fg-muted py-6 text-center text-[15px]">
             Loading episodes…
           </div>
         ) : episodesError ? (
-          <div className="text-fg-muted py-6 text-center text-[13px] tracking-[0.04em]">
+          <div className="text-fg-muted py-6 text-center text-[15px]">
             Failed to load episodes.{' '}
             <button
               onClick={() => setEpisodesRetry((n) => n + 1)}
@@ -274,14 +293,14 @@ export default function TVPage() {
                     <span className="ep-play-icon" />
                   </div>
                   <div className="flex flex-col gap-1 px-3.5 pt-3 pb-3.5">
-                    <span className="text-[9px] tracking-[0.2em] uppercase text-accent">
+                    <span className="text-[14px] text-accent">
                       E{ep.episode_number}
                     </span>
-                    <span className="text-[13px] font-normal text-fg leading-tight">
+                    <span className="text-[15px] font-normal text-fg leading-tight">
                       {ep.name}
                     </span>
                     {!!ep.runtime && (
-                      <span className="text-[11px] text-fg-muted font-light">{ep.runtime} min</span>
+                      <span className="text-[14px] text-fg-muted font-light">{ep.runtime} min</span>
                     )}
                   </div>
                 </button>
@@ -289,7 +308,7 @@ export default function TVPage() {
             })}
           </div>
         )}
-      </div>
+      </DetailSection>
 
       {(show.credits?.cast.length ?? 0) > 0 && (
         <DetailSection label="Cast">
@@ -299,7 +318,11 @@ export default function TVPage() {
 
       {(show.recommendations?.length ?? 0) > 0 && (
         <DetailSection label="More like this">
-          <PosterRow label="More like this" items={show.recommendations ?? []} />
+          <PosterGrid>
+            {show.recommendations?.slice(0, SHORT_GRID_SIZE).map((item) => (
+              <ResultCard key={resultKey(item)} item={item} className={shortGridItem} />
+            ))}
+          </PosterGrid>
         </DetailSection>
       )}
     </div>

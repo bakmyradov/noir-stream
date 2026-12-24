@@ -4,14 +4,14 @@ import { getPerson, IMG, TV_TALK_NEWS } from '../api'
 import DetailHero from '../components/DetailHero'
 import DetailSection from '../components/DetailSection'
 import { FilterSelect, SegmentedTabs } from '../components/FilterControls'
-import { PosterGrid, PosterRow, ResultCard } from '../components/PosterCard'
+import { PosterGrid, ResultCard, SHORT_GRID_SIZE, shortGridItem } from '../components/PosterCard'
 import { PageError, PageLoading } from '../components/PageState'
 import Topbar from '../components/Topbar'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { useUrlParams } from '../hooks/useUrlParams'
 import { compareByDate, resultKey, yearOf } from '../media'
 import type { MediaSummary, PersonCredit, PersonDetails } from '../types'
 
-const KNOWN_FOR_COUNT = 10
 const LONG_BIO = 600
 
 type MediaFilter = 'all' | 'movie' | 'tv'
@@ -99,6 +99,7 @@ export default function PersonPage() {
     return () => controller.abort()
   }, [id, attempt])
 
+  usePageTitle(person?.name)
   const departments = useMemo(() => (person ? groupCredits(person) : []), [person])
 
   if (!id) return null
@@ -123,7 +124,7 @@ export default function PersonPage() {
 
   const knownFor = [...(departments[0]?.[1] ?? [])]
     .sort((a, b) => popularity(b.item) - popularity(a.item))
-    .slice(0, KNOWN_FOR_COUNT)
+    .slice(0, SHORT_GRID_SIZE)
     .map((c) => c.item)
 
   const photo = IMG.profile(person.profile_path)
@@ -134,7 +135,7 @@ export default function PersonPage() {
 
   return (
     <div className="min-h-svh bg-bg animate-fade-in">
-      <Topbar collapsibleSearch />
+      <Topbar />
 
       <DetailHero backdropPath={knownFor.find((k) => k.backdrop_path)?.backdrop_path ?? null} />
 
@@ -156,7 +157,7 @@ export default function PersonPage() {
           <h1 className="font-heading text-[52px] font-normal leading-[1.05] tracking-[-0.01em] text-fg mb-3.5 max-[600px]:text-4xl">
             {person.name}
           </h1>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-4 text-xs text-fg-muted tracking-[0.06em] uppercase">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-4 text-xs text-fg-muted">
             {person.known_for_department && <span className="text-accent">{person.known_for_department}</span>}
             {born && <span>Born {born}{person.place_of_birth ? ` · ${person.place_of_birth}` : ''}</span>}
             {died && <span>Died {died}</span>}
@@ -177,7 +178,7 @@ export default function PersonPage() {
                   aria-expanded={bioOpen}
                   aria-controls="person-bio"
                   onClick={() => setBioOpen((v) => !v)}
-                  className="mt-2 bg-transparent border-none p-0 text-[11px] tracking-[0.12em] uppercase text-accent cursor-pointer hover:underline underline-offset-2"
+                  className="mt-2 bg-transparent border-none p-0 text-[14px] text-accent cursor-pointer hover:underline underline-offset-2"
                 >
                   {bioOpen ? 'Show less' : 'Read more'}
                 </button>
@@ -189,7 +190,11 @@ export default function PersonPage() {
 
       {knownFor.length > 0 && (
         <DetailSection label="Known for">
-          <PosterRow label={`${person.name} is known for`} items={knownFor} />
+          <PosterGrid>
+            {knownFor.map((item) => (
+              <ResultCard key={resultKey(item)} item={item} className={shortGridItem} />
+            ))}
+          </PosterGrid>
         </DetailSection>
       )}
 
@@ -226,7 +231,7 @@ export default function PersonPage() {
             />
           </div>
           {filmography.length === 0 ? (
-            <p className="text-fg-muted py-8 text-center text-[13px] tracking-[0.04em]">
+            <p className="text-fg-muted py-8 text-center text-[15px]">
               No {media === 'movie' ? 'movies' : 'TV shows'} in {deptName.toLowerCase()}.
             </p>
           ) : (

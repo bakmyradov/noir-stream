@@ -214,13 +214,13 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       {saveFailed && (
         <div
           role="alert"
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[200] flex items-center gap-4 w-max max-w-[calc(100vw-40px)] px-4 py-3 rounded-[2px] border border-red-500/30 bg-[#12121d] text-[12px] tracking-[0.04em] text-red-300/90"
+          className="fixed bottom-5 max-[600px]:bottom-[92px] left-1/2 -translate-x-1/2 z-[200] flex items-center gap-4 w-max max-w-[calc(100vw-40px)] px-4 py-3 rounded-[2px] border border-red-500/30 bg-[#12121d] text-[14px] text-red-300/90"
         >
           Couldn’t save to your library. Check your connection and try again.
           <button
             type="button"
             onClick={() => setSaveFailed(false)}
-            className="bg-transparent border-none p-0 text-[11px] tracking-[0.12em] uppercase text-fg-muted cursor-pointer hover:text-fg"
+            className="bg-transparent border-none p-0 text-[14px] text-fg-muted cursor-pointer hover:text-fg"
           >
             Dismiss
           </button>

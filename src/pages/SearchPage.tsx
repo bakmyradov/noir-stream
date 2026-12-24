@@ -4,6 +4,7 @@ import { PosterGrid, ResultCard } from '../components/PosterCard'
 import { FilterSelect, ResultsFooter, SegmentedTabs } from '../components/FilterControls'
 import { findByImdbId, getGenres, searchPage, TMDB_KEY_PRESENT, type SearchType } from '../api'
 import { MIN_RATINGS, YEARS } from '../filters'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { usePaged } from '../hooks/usePaged'
 import { useSearchShortcut } from '../hooks/useSearchShortcut'
 import { intParam, useUrlParams } from '../hooks/useUrlParams'
@@ -57,6 +58,7 @@ export default function SearchPage() {
   const minRating = type === 'person' ? undefined : intParam(params.get('rating'))
   const sort = parseSort(params.get('sort'))
 
+  usePageTitle(q ? `Search: ${q}` : 'Search')
   // The input updates the URL after a pause. `pushed` remembers what we wrote so the
   // URL catching up doesn't clobber characters typed in the meantime; any other change
   // to `q` (Back/Forward) resets the input.
@@ -142,7 +144,7 @@ export default function SearchPage() {
     <div className="min-h-svh bg-bg animate-fade-in">
       <Topbar hideSearch />
       <div className="px-12 pt-[100px] pb-15 max-[600px]:px-5 max-[600px]:pt-[80px]">
-        <h1 className="font-heading text-[40px] font-normal tracking-[-0.01em] text-fg mb-6 max-[600px]:text-3xl">
+        <h1 className="font-heading text-[48px] font-normal tracking-[-0.01em] text-fg mb-6 max-[600px]:text-[38px]">
           Search
         </h1>
 
@@ -165,7 +167,7 @@ export default function SearchPage() {
             placeholder="Titles, people, or an IMDb link…"
             aria-label="Search films, series and people"
             autoComplete="off"
-            className="w-full bg-white/5 border border-white/10 rounded-[3px] text-fg font-sans font-light text-sm tracking-[0.02em] py-3.5 pl-12 pr-5 outline-none transition-[border-color,background,box-shadow] duration-300 placeholder:text-fg-muted focus:border-accent/40 focus:bg-white/8 focus:shadow-[0_0_0_1px_rgba(200,170,100,0.12),0_8px_32px_rgba(0,0,0,0.4)] [&::-webkit-search-cancel-button]:appearance-none"
+            className="w-full bg-white/5 border border-white/10 rounded-[3px] text-fg font-sans font-light text-sm py-3.5 pl-12 pr-5 outline-none transition-[border-color,background,box-shadow] duration-300 placeholder:text-fg-muted focus:border-accent/40 focus:bg-white/8 focus:shadow-[0_0_0_1px_rgba(200,170,100,0.12),0_8px_32px_rgba(0,0,0,0.4)] [&::-webkit-search-cancel-button]:appearance-none"
           />
         </div>
 
@@ -208,7 +210,7 @@ export default function SearchPage() {
           )}
         </div>
 
-        <p role="status" className="text-[11px] tracking-[0.06em] text-fg-muted mb-5 min-h-[1lh]">
+        <p role="status" className="text-[14px] text-fg-muted mb-5 min-h-[1lh]">
           {status}
         </p>
 

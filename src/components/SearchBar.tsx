@@ -10,13 +10,8 @@ const MAX_TITLES = 6
 const MAX_PEOPLE = 3
 
 interface SearchBarProps {
-  autoFocus?: boolean
-  /** Stretch to fill the row instead of capping at 360px (expanded topbar mode). */
-  fullWidth?: boolean
   /** When rendered inside the topbar the input + icon get tighter spacing. */
   variant?: 'hero' | 'topbar'
-  /** Focus the input on `/` or ⌘K. */
-  shortcut?: boolean
 }
 
 type Option = { kind: 'result'; item: SearchResult } | { kind: 'all' }
@@ -48,12 +43,7 @@ function personSubtitle(p: PersonSummary): string {
   return [p.known_for_department, knownFor].filter(Boolean).join(' · ')
 }
 
-export default function SearchBar({
-  autoFocus = false,
-  fullWidth = false,
-  variant = 'hero',
-  shortcut = false,
-}: SearchBarProps) {
+export default function SearchBar({ variant = 'hero' }: SearchBarProps) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<SearchResult[]>([])
   const [year, setYear] = useState<number | undefined>()
@@ -67,7 +57,7 @@ export default function SearchBar({
   const uid = useId()
   const listboxId = `${uid}-listbox`
 
-  useSearchShortcut(() => inputRef.current?.focus(), shortcut)
+  useSearchShortcut(() => inputRef.current?.focus())
 
   useEffect(() => {
     const q = query.trim()
@@ -196,12 +186,8 @@ export default function SearchBar({
               : `${plural(titleCount, 'title')}, ${peopleCount === 1 ? '1 person' : `${peopleCount} people`}. Use the arrow keys to browse, Enter to open.`
 
   const isTopbar = variant === 'topbar'
-  const wrapperClasses = isTopbar
-    ? `relative w-full flex-1 z-[100] ${fullWidth ? '' : 'max-w-[360px]'}`
-    : 'relative w-full z-[100] animate-fade-up [animation-delay:0.75s]'
-
-  const iconLeft = isTopbar ? 'left-2.5' : 'left-[18px]'
-  const inputPad = isTopbar ? 'py-2 pl-9 pr-3.5 text-[13px]' : 'py-3.5 pl-12 pr-5 text-sm'
+  const iconLeft = isTopbar ? 'left-2.5' : 'left-[22px]'
+  const inputPad = isTopbar ? 'py-2 pl-9 pr-3.5 text-[15px]' : 'h-[66px] pl-14 pr-6 text-[19px] max-[600px]:h-[58px] max-[600px]:text-[17px]'
   const activeOption = open ? options[highlight] : undefined
   const sectionStarts = sections.map((_, i) =>
     sections.slice(0, i).reduce((n, s) => n + s.items.length, 0),
@@ -209,7 +195,7 @@ export default function SearchBar({
   const seeAllIndex = options.length - 1
 
   return (
-    <div className={wrapperClasses} ref={wrapperRef}>
+    <div className="relative w-full z-[100]" ref={wrapperRef}>
       <div className={`absolute ${iconLeft} top-1/2 -translate-y-1/2 text-fg-muted flex items-center pointer-events-none z-10`}>
         <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
           <path d="M6.5 1a5.5 5.5 0 100 11 5.5 5.5 0 000-11zm-7 5.5a7 7 0 1112.53 4.394l3.538 3.539a1 1 0 11-1.414 1.414l-3.539-3.538A7 7 0 01-.5 6.5z"/>
@@ -220,7 +206,6 @@ export default function SearchBar({
         type="search"
         enterKeyHint="search"
         value={query}
-        autoFocus={autoFocus}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={onKeyDown}
         onFocus={() => {
@@ -234,7 +219,7 @@ export default function SearchBar({
         aria-controls={listboxId}
         aria-autocomplete="list"
         aria-activedescendant={activeOption ? optionId(activeOption) : undefined}
-        className={`w-full bg-white/5 border border-white/10 rounded-[3px] text-fg font-sans font-light tracking-[0.02em] outline-none transition-[border-color,background,box-shadow] duration-300 placeholder:text-fg-muted focus:border-accent/40 focus:bg-white/8 focus:shadow-[0_0_0_1px_rgba(200,170,100,0.12),0_8px_32px_rgba(0,0,0,0.4)] [&::-webkit-search-cancel-button]:appearance-none ${inputPad}`}
+        className={`w-full bg-white/5 border border-white/10 rounded-[3px] text-fg font-sans font-light outline-none transition-[border-color,background,box-shadow] duration-300 placeholder:text-fg-muted focus:border-accent/40 focus:bg-white/8 focus:shadow-[0_0_0_1px_rgba(200,170,100,0.12),0_8px_32px_rgba(0,0,0,0.4)] [&::-webkit-search-cancel-button]:appearance-none ${inputPad}`}
       />
       {loading && (
         <span className="absolute right-3.5 top-1/2 -translate-y-1/2 size-3.5 rounded-full border-[1.5px] border-white/10 border-t-accent pointer-events-none animate-spin-slow" />
@@ -246,16 +231,16 @@ export default function SearchBar({
       {open && (
         <div className="absolute top-[calc(100%+8px)] left-0 right-0 bg-[#12121d] border border-white/8 rounded-[3px] z-200 shadow-[0_24px_60px_rgba(0,0,0,0.7)] overflow-hidden animate-fade-up [animation-duration:0.2s] text-left">
           {error ? (
-            <p className="px-4 py-3 text-[13px] text-fg-muted">Search failed — try again.</p>
+            <p className="px-4 py-3 text-[15px] text-fg-muted">Search failed — try again.</p>
           ) : options.length === 0 ? (
-            !loading && <p className="px-4 py-3 text-[13px] text-fg-muted">No results.</p>
+            !loading && <p className="px-4 py-3 text-[15px] text-fg-muted">No results.</p>
           ) : (
             <div id={listboxId} role="listbox" aria-label="Search suggestions">
               {sections.map((section, s) => (
                 <div key={section.label} role="group" aria-label={section.label}>
                   <div
                     aria-hidden="true"
-                    className="px-4 pt-3 pb-1.5 text-[9px] tracking-[0.25em] uppercase text-fg-dim"
+                    className="px-4 pt-3 pb-1.5 text-[14px] text-fg-dim"
                   >
                     {section.label}
                   </div>
@@ -280,7 +265,7 @@ export default function SearchBar({
                 aria-selected={seeAllIndex === highlight}
                 onMouseEnter={() => setHighlight(seeAllIndex)}
                 onMouseDown={() => choose({ kind: 'all' })}
-                className={`flex items-center justify-between gap-3 px-4 py-3 cursor-pointer border-t border-white/5 text-[12px] tracking-[0.04em] text-accent transition-colors duration-150 ${
+                className={`flex items-center justify-between gap-3 px-4 py-3 cursor-pointer border-t border-white/5 text-[14px] text-accent transition-colors duration-150 ${
                   seeAllIndex === highlight ? 'bg-white/5' : ''
                 }`}
               >
@@ -331,7 +316,7 @@ function ResultOption({ id, item, active, onHover, onChoose }: ResultOptionProps
       )}
       <div className="flex flex-col gap-[3px] flex-1 min-w-0">
         <span className="text-sm font-normal text-fg truncate">{name}</span>
-        <span className="text-[11px] text-fg-muted tracking-[0.03em] truncate">
+        <span className="text-[14px] text-fg-muted truncate">
           {subtitle}
           {rating && <span className="text-accent"> · ★ {rating.toFixed(1)}</span>}
         </span>

@@ -11,12 +11,12 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, { 
   render() {
     if (!this.state.failed) return this.props.children
     return (
-      <div role="alert" className="flex flex-col items-center justify-center gap-4 min-h-svh px-5 text-center text-[13px] text-fg-muted">
+      <div role="alert" className="flex flex-col items-center justify-center gap-4 min-h-svh px-5 text-center text-[15px] text-fg-muted">
         Something went wrong.
         <button
           type="button"
           onClick={() => window.location.reload()}
-          className="px-6 py-2.5 rounded-[2px] border border-white/12 font-sans text-[11px] tracking-[0.18em] uppercase text-fg-muted cursor-pointer transition-all duration-200 hover:border-white/25 hover:text-fg"
+          className="px-6 py-2.5 rounded-[2px] border border-white/12 font-sans text-[14px] text-fg-muted cursor-pointer transition-all duration-200 hover:border-white/25 hover:text-fg"
         >
           Reload
         </button>

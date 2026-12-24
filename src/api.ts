@@ -37,12 +37,18 @@ async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
 export const IMG = {
   poster: (p: string | null | undefined) =>
     p ? `https://image.tmdb.org/t/p/w342${p}` : null,
+  posterLarge: (p: string | null | undefined) =>
+    p ? `https://image.tmdb.org/t/p/w500${p}` : null,
+  wide: (p: string | null | undefined) =>
+    p ? `https://image.tmdb.org/t/p/w780${p}` : null,
   backdrop: (p: string | null | undefined) =>
     p ? `https://image.tmdb.org/t/p/w1280${p}` : null,
   still: (p: string | null | undefined) =>
     p ? `https://image.tmdb.org/t/p/w300${p}` : null,
   thumb: (p: string | null | undefined) =>
     p ? `https://image.tmdb.org/t/p/w92${p}` : null,
+  profileLarge: (p: string | null | undefined) =>
+    p ? `https://image.tmdb.org/t/p/h632${p}` : null,
   profile: (p: string | null | undefined) =>
     p ? `https://image.tmdb.org/t/p/w185${p}` : null,
 }
@@ -185,14 +191,54 @@ export function getPerson(id: string, signal?: AbortSignal): Promise<PersonDetai
   return get<PersonDetails>(`/person/${id}?append_to_response=combined_credits`, signal)
 }
 
-export async function getTrending(signal?: AbortSignal): Promise<MediaSummary[]> {
-  const data = await get<Partial<Paged<{ media_type?: string }>>>(
-    '/trending/all/week?language=en-US',
-    signal,
-  )
-  return (data.results ?? [])
-    .filter((r): r is MediaSummary => r.media_type === 'movie' || r.media_type === 'tv')
-    .slice(0, 5)
+// Loads each key once per session; a failed load can be tried again.
+function once<K, T>(cache: Map<K, Promise<T>>, key: K, load: () => Promise<T>): Promise<T> {
+  let pending = cache.get(key)
+  if (!pending) {
+    pending = load()
+    pending.catch(() => cache.delete(key))
+    cache.set(key, pending)
+  }
+  return pending
+}
+
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
+
+// The players rarely have a film before its digital release (TMDB release type 4), so
+// popular movies must have been out digitally for two weeks. TMDB can't say what the
+// players actually have. Popular series leave out news, reality, soaps and talk shows.
+const HOME_LISTS = {
+  popularMovies: () =>
+    getTagged<MovieSummary>(
+      `/discover/movie?sort_by=popularity.desc&vote_count.gte=100&with_release_type=4&release_date.lte=${daysAgo(14)}`,
+      'movie',
+    ),
+  popularSeries: () =>
+    getTagged<TVSummary>(
+      `/discover/tv?sort_by=popularity.desc&vote_count.gte=500&first_air_date.lte=${daysAgo(14)}&without_genres=10763,10764,10766,10767`,
+      'tv',
+    ),
+  topMovies: () => getTagged<MovieSummary>('/discover/movie?sort_by=vote_average.desc&vote_count.gte=5000', 'movie'),
+  topSeries: () => getTagged<TVSummary>('/discover/tv?sort_by=vote_average.desc&vote_count.gte=2000', 'tv'),
+} satisfies Record<string, () => Promise<Paged<MediaSummary>>>
+
+export type HomeList = keyof typeof HOME_LISTS
+
+const homeListCache = new Map<HomeList, Promise<MediaSummary[]>>()
+
+export function getHomeList(list: HomeList): Promise<MediaSummary[]> {
+  return once(homeListCache, list, async () => {
+    const { results }: Paged<MediaSummary> = await HOME_LISTS[list]()
+    return results.filter((r) => r.poster_path).slice(0, 12)
+  })
+}
+
+const backdropCache = new Map<string, Promise<string | null>>()
+
+/** The library doesn't store backdrops, so look one up by id. */
+export function getBackdrop(type: MediaType, id: number): Promise<string | null> {
+  const path = `/${type}/${id}`
+  return once(backdropCache, path, async () => (await get<{ backdrop_path: string | null }>(path)).backdrop_path)
 }
 
 // Genre lists never change during a session, so each is fetched once.

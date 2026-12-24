@@ -9,10 +9,12 @@ interface PlayerProps {
   mediaKey: string
   title: string
   urlFor: (source: Source) => string
+  /** Shown between the player and its source buttons. */
+  children?: React.ReactNode
 }
 
 /** The embedded third-party player with its source buttons. Mount it once the user presses Play. */
-export default function Player({ mediaKey, title, urlFor }: PlayerProps) {
+export default function Player({ mediaKey, title, urlFor, children }: PlayerProps) {
   const [sourceId, setSourceId] = useState(DEFAULT_SOURCE)
   const { source, remaining, total, onIframeLoad, onIframeError, reset } = useEmbedFallback(
     sourceId,
@@ -22,8 +24,9 @@ export default function Player({ mediaKey, title, urlFor }: PlayerProps) {
 
   return (
     <>
-      {/* Clear the fixed Topbar so the embed's own top controls stay clickable */}
-      <div className="w-full aspect-video bg-black overflow-hidden mt-[60px] max-[600px]:mt-[52px]">
+      {/* Clear the fixed Topbar so the embed's own top controls stay clickable. The height cap
+          leaves room for the bars below; short screens (phones held sideways) skip that room. */}
+      <div className="w-full aspect-video max-h-[calc(100svh-60px)] [@media(min-height:600px)]:max-h-[calc(100svh-200px)] bg-black overflow-hidden mt-[60px] max-[600px]:mt-[52px]">
         {/* Cross-origin iframes don't reliably emit `error`; the watchdog
             inside useEmbedFallback is the primary fallback path. */}
         <iframe
@@ -38,6 +41,7 @@ export default function Player({ mediaKey, title, urlFor }: PlayerProps) {
           className="size-full border-none block"
         />
       </div>
+      {children}
       <SourceSelector
         active={sourceId}
         remaining={remaining}
