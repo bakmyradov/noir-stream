@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { getPerson, IMG } from '../api'
 import DetailHero from '../components/DetailHero'
 import DetailSection from '../components/DetailSection'
 import { FilterSelect, SegmentedTabs } from '../components/FilterControls'
 import { PosterGrid, PosterRow, ResultCard } from '../components/PosterCard'
+import { PageError, PageLoading } from '../components/PageState'
 import Topbar from '../components/Topbar'
 import { useUrlParams } from '../hooks/useUrlParams'
 import { compareByDate, resultKey, yearOf } from '../media'
@@ -78,7 +79,8 @@ function formatDate(iso: string | null | undefined): string | null {
 
 export default function PersonPage() {
   const { id } = useParams<{ id: string }>()
-  const navigate = useNavigate()
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [person, setPerson] = useState<PersonDetails | null>(null)
   const [bioOpen, setBioOpen] = useState(false)
   const [params, update] = useUrlParams()
@@ -87,27 +89,23 @@ export default function PersonPage() {
     if (!id) return
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setPerson(null)
+    setFailed(false)
     setBioOpen(false)
     const controller = new AbortController()
     getPerson(id, controller.signal)
       .then(setPerson)
       .catch((e) => {
         if ((e as Error).name === 'AbortError') return
-        navigate('/')
+        setFailed(true)
       })
     return () => controller.abort()
-  }, [id, navigate])
+  }, [id, attempt])
 
   const departments = useMemo(() => (person ? groupCredits(person) : []), [person])
 
   if (!id) return null
-  if (!person) {
-    return (
-      <div className="flex items-center justify-center min-h-svh text-fg-muted text-[13px] tracking-widest uppercase">
-        Loading…
-      </div>
-    )
-  }
+  if (failed) return <PageError onRetry={() => setAttempt((n) => n + 1)} />
+  if (!person) return <PageLoading />
 
   const requestedDept = params.get('dept')
   const [deptName, deptCredits] =

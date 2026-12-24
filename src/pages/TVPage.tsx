@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { getTVShow, getSeason, IMG } from '../api'
+import { PageError, PageLoading } from '../components/PageState'
 import Topbar from '../components/Topbar'
 import SourceSelector from '../components/SourceSelector'
 import DetailHero from '../components/DetailHero'
@@ -16,7 +17,8 @@ import type { ActiveEpisode, Episode, SeasonSummary, TVDetails } from '../types'
 
 export default function TVPage() {
   const { id } = useParams<{ id: string }>()
-  const navigate = useNavigate()
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [show, setShow] = useState<TVDetails | null>(null)
   const [seasons, setSeasons] = useState<SeasonSummary[]>([])
   const [activeSeason, setActiveSeason] = useState<number>(1)
@@ -35,6 +37,7 @@ export default function TVPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setActiveEp(null)
     setShow(null)
+    setFailed(false)
     setSourceId(DEFAULT_SOURCE)
 
     const sParam = Number(searchParams.get('s'))
@@ -59,11 +62,11 @@ export default function TVPage() {
       })
       .catch((e) => {
         if ((e as Error).name === 'AbortError') return
-        navigate('/')
+        setFailed(true)
       })
     return () => controller.abort()
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, navigate])
+  }, [id, attempt])
 
   useEffect(() => {
     if (!id || !activeSeason) return
@@ -89,7 +92,10 @@ export default function TVPage() {
         setEpisodes([])
         setEpisodesError(true)
       })
-      .finally(() => setLoadingEps(false))
+      // An aborted request was replaced by a newer one, which is still loading.
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingEps(false)
+      })
     return () => controller.abort()
   }, [id, activeSeason, episodesRetry])
 
@@ -127,13 +133,8 @@ export default function TVPage() {
   )
 
   if (!id) return null
-  if (!show) {
-    return (
-      <div className="flex items-center justify-center min-h-svh text-fg-muted text-[13px] tracking-widest uppercase">
-        Loading…
-      </div>
-    )
-  }
+  if (failed) return <PageError onRetry={() => setAttempt((n) => n + 1)} />
+  if (!show) return <PageLoading />
 
   const year = (show.first_air_date || '').slice(0, 4)
   const rating = show.vote_average ? show.vote_average.toFixed(1) : null

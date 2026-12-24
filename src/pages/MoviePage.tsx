@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { getMovie, IMG } from '../api'
+import { PageError, PageLoading } from '../components/PageState'
 import Topbar from '../components/Topbar'
 import SourceSelector from '../components/SourceSelector'
 import DetailHero from '../components/DetailHero'
@@ -16,7 +17,8 @@ import type { MovieDetails } from '../types'
 
 export default function MoviePage() {
   const { id } = useParams<{ id: string }>()
-  const navigate = useNavigate()
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [movie, setMovie] = useState<MovieDetails | null>(null)
   const [playing, setPlaying] = useState(false)
   const [sourceId, setSourceId] = useState(DEFAULT_SOURCE)
@@ -27,16 +29,17 @@ export default function MoviePage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setPlaying(false)
     setMovie(null)
+    setFailed(false)
     setSourceId(DEFAULT_SOURCE)
     const controller = new AbortController()
     getMovie(id, controller.signal)
       .then(setMovie)
       .catch((e) => {
         if ((e as Error).name === 'AbortError') return
-        navigate('/')
+        setFailed(true)
       })
     return () => controller.abort()
-  }, [id, navigate])
+  }, [id, attempt])
 
   const { source, remaining, total, onIframeLoad, onIframeError, reset } = useEmbedFallback(
     sourceId,
@@ -46,13 +49,8 @@ export default function MoviePage() {
   )
 
   if (!id) return null
-  if (!movie) {
-    return (
-      <div className="flex items-center justify-center min-h-svh text-fg-muted text-[13px] tracking-widest uppercase">
-        Loading…
-      </div>
-    )
-  }
+  if (failed) return <PageError onRetry={() => setAttempt((n) => n + 1)} />
+  if (!movie) return <PageLoading />
 
   const year = (movie.release_date || '').slice(0, 4)
   const rating = movie.vote_average ? movie.vote_average.toFixed(1) : null

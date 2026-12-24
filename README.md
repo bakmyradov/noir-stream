@@ -2,17 +2,16 @@
 
 # Noir
 
-A dark, cinematic streaming front-end for movies and TV shows. Search any title, pick from multiple embed providers, and watch — installable as a PWA with a built-in ad-redirect blocker.
+A dark, cinematic streaming front-end for movies and TV shows. Search any title, pick from multiple embed providers, and watch — installable as a PWA.
 
 > **Disclaimer:** Noir is a thin metadata + iframe shell. It does not host, transcode, or distribute any video content. All playback comes from third-party embed providers; the legality of streaming via those providers depends on your jurisdiction. Use at your own risk.
 
 ## Features
 
 - **TMDB-powered search** — instant multi-search across films and TV with debounced TMDB queries.
-- **Multi-source playback** — five swappable embed providers (Videasy, VidFast, VidSrc, VidLink, MultiEmbed) with an automatic fallback if a source fails to load within 12s.
+- **Multi-source playback** — five swappable embed providers (Videasy, VidFast, VidSrc, VidLink, MultiEmbed) with an automatic fallback if a source's host is unreachable or the player doesn't load within 12s.
 - **Episode browser** — full season/episode grid for TV shows with stills and runtimes.
 - **PWA + offline shell** — installable on iOS/Android/desktop; pre-cached app shell via a custom service worker.
-- **Ad-redirect blocker** — the service worker intercepts cross-origin top-level navigations originating from the player iframes, neutralizing the `window.top.location = "ad.com"` trick used by free streaming providers. Legitimate outbound links from the app itself are unaffected.
 
 ## Stack
 
@@ -22,32 +21,34 @@ A dark, cinematic streaming front-end for movies and TV shows. Search any title,
 - Tailwind CSS v4 (via `@tailwindcss/vite`, design tokens declared with `@theme`)
 - `vite-plugin-pwa` (`injectManifest` strategy, custom SW)
 - Vercel Analytics + Speed Insights
+- Supabase (accounts, watchlist, history)
 - Deployed on Vercel
 
 ## Getting started
 
 ```bash
 # 1. Install
-npm install
+pnpm install
 
-# 2. Add your TMDB API key
-echo 'VITE_TMDB_API_KEY=your_key_here' > .env.local
+# 2. Add your TMDB and Supabase keys
+cp .env.example .env
 
 # 3. Run
-npm run dev          # dev server on http://localhost:3000
+pnpm dev             # dev server on http://localhost:3000
 ```
 
-Get a free TMDB API read key at <https://www.themoviedb.org/settings/api>.
+Get a free TMDB API key at <https://www.themoviedb.org/settings/api>. Sign-in, the watchlist and history need a Supabase project; browsing and playback work without one.
 
 ## Scripts
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Vite dev server (port 3000, exposed on LAN) |
-| `npm run build` | Type-check (`tsc -b`) then production build |
-| `npm run preview` | Preview the production build |
-| `npm run typecheck` | Run TypeScript in no-emit mode |
-| `npm run lint` | ESLint |
+| `pnpm dev` | Vite dev server (port 3000, exposed on LAN) |
+| `pnpm build` | Type-check (`tsc -b`) then production build |
+| `pnpm preview` | Preview the production build |
+| `pnpm typecheck` | Run TypeScript in no-emit mode |
+| `pnpm lint` | ESLint |
+| `pnpm test` | Unit tests (`node --test`) |
 
 ## Project layout
 
@@ -55,25 +56,21 @@ Get a free TMDB API read key at <https://www.themoviedb.org/settings/api>.
 src/
 ├── api.ts                  # TMDB client (typed, AbortSignal-aware)
 ├── sources.ts              # Embed provider definitions + URL builders
-├── sw.ts                   # Custom service worker (cache + ad-redirect block)
+├── sw.ts                   # Custom service worker (app shell cache)
 ├── types.ts                # TMDB + domain types
+├── auth/                   # Supabase sign-in
+├── library/                # Watchlist and history, stored in Supabase
 ├── hooks/
-│   └── useEmbedFallback.ts # 12s watchdog → auto-rotate to next source
-├── components/
-│   ├── SearchBar.tsx
-│   ├── SourceSelector.tsx
-│   ├── Topbar.tsx
-│   └── LogoMark.tsx
-└── pages/
-    ├── Home.tsx
-    ├── MoviePage.tsx
-    └── TVPage.tsx
+│   └── useEmbedFallback.ts # Host check + 12s watchdog → auto-rotate to next source
+├── components/             # Shared UI (search, posters, filters, top bar…)
+└── pages/                  # One file per route
+tests/                      # Unit tests
 ```
 
 ## Architecture notes
 
 **Data flow.** TMDB metadata (`api.ts`) is fetched per route with `AbortController` cancellation so stale responses can't overwrite fresh ones. The user picks a title; the page renders an `<iframe>` whose `src` is built by one of the providers in `sources.ts` from the TMDB id (and season/episode for TV). Sources are interchangeable — each exports `movie(id)` and `tv(id, s, e)` URL builders.
 
-**Ad-redirect blocker.** The custom service worker in `src/sw.ts` intercepts `fetch` events for top-level cross-origin document navigations. It only fires the block when the request's `referrer` origin is in a whitelist of known player origins, so legitimate outbound links from the app's own pages still work. When triggered, it replies with a tiny inline HTML doc that calls `history.back()` (or redirects to `/`) so the user stays on Noir.
+**Ad redirects are not blocked.** `src/sw.ts` contains a handler meant to stop players from sending the whole page to an ad site, but it never runs: browsers don't show a service worker navigations to other origins. The only protection is the browser's own.
 
-**Source fallback.** `useEmbedFallback` starts a 12-second watchdog when an iframe is mounted; if the iframe doesn't fire `onLoad` in time (or fires `onError`) it advances to the next untried source. Manual selection via the `<SourceSelector>` clears the "tried" set so the user's choice is honoured.
+**Source fallback.** When an iframe is mounted, `useEmbedFallback` sends the player's host a small request and starts a 12-second watchdog. If the host is unreachable, or the iframe doesn't fire `onLoad` in time (or fires `onError`), it advances to the next untried source. It can't detect a player that loads but shows its own error page. Manual selection via the `<SourceSelector>` clears the "tried" set so the user's choice is honoured.

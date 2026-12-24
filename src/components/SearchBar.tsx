@@ -107,7 +107,7 @@ export default function SearchBar({
         setError(true)
         setOpen(true)
       } finally {
-        setLoading(false)
+        if (!controller.signal.aborted) setLoading(false)
       }
     }, 350)
 

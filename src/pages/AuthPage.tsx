@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
+import { safeRedirect } from '../auth/safeRedirect'
 import { useAuth } from '../auth/useAuth'
 import LogoMark from '../components/LogoMark'
 
@@ -9,7 +10,7 @@ export default function AuthPage() {
   const { user, loading, signInWithPassword, signUpWithPassword, signInWithGoogle } = useAuth()
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const redirect = params.get('redirect') || '/'
+  const redirect = safeRedirect(params.get('redirect'), window.location.origin)
 
   const [mode, setMode] = useState<Mode>('signin')
   const [email, setEmail] = useState('')
@@ -38,7 +39,8 @@ export default function AuthPage() {
       return
     }
     if (mode === 'signup') {
-      setInfo('Account created. You can now sign in.')
+      // Supabase reports success for an already registered email too, to not reveal who has an account.
+      setInfo('Check your email to confirm your account. Already registered? Sign in instead.')
       setMode('signin')
     }
   }
@@ -58,7 +60,7 @@ export default function AuthPage() {
           aria-label="Back to home"
         >
           <span className="text-accent flex">
-            <LogoMark style="aperture" size={24} />
+            <LogoMark size={24} />
           </span>
           <span className="font-heading font-light text-[24px] tracking-[0.22em] pr-[0.22em] text-fg">
             NOIR

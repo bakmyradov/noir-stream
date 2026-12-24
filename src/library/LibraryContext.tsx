@@ -2,6 +2,7 @@ import { createContext, useCallback, useEffect, useMemo, useState, type ReactNod
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/useAuth'
 import type { LibraryRow, MediaType } from '../lib/database.types'
+import { writeChange } from './writeChange'
 
 export interface LibraryItemSnapshot {
   tmdb_id: number
@@ -37,9 +38,12 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const [items, setItems] = useState<LibraryRow[]>([])
   const [loading, setLoading] = useState(false)
+  const [saveFailed, setSaveFailed] = useState(false)
+  // Supabase sends a new user object on every tab focus; only a different id is a new user.
+  const userId = user?.id
 
   useEffect(() => {
-    if (!user) {
+    if (!userId) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setItems([])
       return
@@ -49,7 +53,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     supabase
       .from('library')
       .select('*')
-      .eq('user_id', user.id)
+      .eq('user_id', userId)
       .then(({ data, error }) => {
         if (cancelled) return
         if (error) {
@@ -63,7 +67,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
-  }, [user])
+  }, [userId])
 
   const indexed = useMemo(() => {
     const map = new Map<string, LibraryRow>()
@@ -89,15 +93,39 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     )
   }, [])
 
-  const upsertRemote = useCallback(
-    async (row: LibraryRow) => {
-      const { error } = await supabase
-        .from('library')
-        .upsert([row], { onConflict: 'user_id,tmdb_id,media_type' })
-      if (error) console.error('library upsert failed', error)
-    },
-    [],
-  )
+  function reportFailure(message: string, error: unknown) {
+    console.error(message, error)
+    setSaveFailed(true)
+  }
+
+  async function save(snap: LibraryItemSnapshot, change: Partial<LibraryRow>) {
+    if (!userId) return
+    setSaveFailed(false)
+    const existing = indexed.get(rowKey(snap.tmdb_id, snap.media_type))
+    const changed = {
+      title: snap.title ?? existing?.title ?? null,
+      poster_path: snap.poster_path ?? existing?.poster_path ?? null,
+      ...change,
+    }
+    const row: LibraryRow = {
+      user_id: userId,
+      tmdb_id: snap.tmdb_id,
+      media_type: snap.media_type,
+      favorited: false,
+      last_opened_at: null,
+      last_season: null,
+      last_episode: null,
+      ...existing,
+      ...changed,
+    }
+    upsertLocal(row)
+    const error = await writeChange(supabase, row, changed)
+    if (error) {
+      reportFailure('library save failed', error)
+      if (existing) upsertLocal(existing)
+      else removeLocal(snap.tmdb_id, snap.media_type)
+    }
+  }
 
   const value: LibraryContextValue = {
     items,
@@ -123,59 +151,23 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           .eq('tmdb_id', snap.tmdb_id)
           .eq('media_type', snap.media_type)
         if (error) {
-          console.error('library delete failed', error)
+          reportFailure('library delete failed', error)
           if (existing) upsertLocal(existing)
         }
         return
       }
 
-      const row: LibraryRow = {
-        user_id: user.id,
-        tmdb_id: snap.tmdb_id,
-        media_type: snap.media_type,
-        favorited: nextFavorited,
-        last_opened_at: existing?.last_opened_at ?? null,
-        last_season: existing?.last_season ?? null,
-        last_episode: existing?.last_episode ?? null,
-        title: snap.title ?? existing?.title ?? null,
-        poster_path: snap.poster_path ?? existing?.poster_path ?? null,
-      }
-      upsertLocal(row)
-      await upsertRemote(row)
+      await save(snap, { favorited: nextFavorited })
     },
     async recordOpen(snap) {
-      if (!user) return
-      const existing = indexed.get(rowKey(snap.tmdb_id, snap.media_type))
-      const row: LibraryRow = {
-        user_id: user.id,
-        tmdb_id: snap.tmdb_id,
-        media_type: snap.media_type,
-        favorited: existing?.favorited ?? false,
-        last_opened_at: new Date().toISOString(),
-        last_season: existing?.last_season ?? null,
-        last_episode: existing?.last_episode ?? null,
-        title: snap.title ?? existing?.title ?? null,
-        poster_path: snap.poster_path ?? existing?.poster_path ?? null,
-      }
-      upsertLocal(row)
-      await upsertRemote(row)
+      await save(snap, { last_opened_at: new Date().toISOString() })
     },
     async recordEpisode(snap, season, episode) {
-      if (!user) return
-      const existing = indexed.get(rowKey(snap.tmdb_id, snap.media_type))
-      const row: LibraryRow = {
-        user_id: user.id,
-        tmdb_id: snap.tmdb_id,
-        media_type: snap.media_type,
-        favorited: existing?.favorited ?? false,
+      await save(snap, {
         last_opened_at: new Date().toISOString(),
         last_season: season,
         last_episode: episode,
-        title: snap.title ?? existing?.title ?? null,
-        poster_path: snap.poster_path ?? existing?.poster_path ?? null,
-      }
-      upsertLocal(row)
-      await upsertRemote(row)
+      })
     },
     async removeFromHistory(tmdbId, mediaType) {
       if (!user) return
@@ -184,14 +176,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
 
       // Favorited rows stay in the watchlist — only wipe the watch progress
       if (existing.favorited) {
-        const row: LibraryRow = {
-          ...existing,
-          last_opened_at: null,
-          last_season: null,
-          last_episode: null,
-        }
-        upsertLocal(row)
-        await upsertRemote(row)
+        await save(existing, { last_opened_at: null, last_season: null, last_episode: null })
         return
       }
 
@@ -203,7 +188,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         .eq('tmdb_id', tmdbId)
         .eq('media_type', mediaType)
       if (error) {
-        console.error('library delete failed', error)
+        reportFailure('library delete failed', error)
         upsertLocal(existing)
       }
     },
@@ -232,11 +217,30 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           .eq('favorited', true),
       ])
       if (del.error || upd.error) {
-        console.error('library clear history failed', del.error ?? upd.error)
+        reportFailure('library clear history failed', del.error ?? upd.error)
         setItems(prev)
       }
     },
   }
 
-  return <LibraryContext.Provider value={value}>{children}</LibraryContext.Provider>
+  return (
+    <LibraryContext.Provider value={value}>
+      {children}
+      {saveFailed && (
+        <div
+          role="alert"
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[200] flex items-center gap-4 w-max max-w-[calc(100vw-40px)] px-4 py-3 rounded-[2px] border border-red-500/30 bg-[#12121d] text-[12px] tracking-[0.04em] text-red-300/90"
+        >
+          Couldn’t save to your library. Check your connection and try again.
+          <button
+            type="button"
+            onClick={() => setSaveFailed(false)}
+            className="bg-transparent border-none p-0 text-[11px] tracking-[0.12em] uppercase text-fg-muted cursor-pointer hover:text-fg"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+    </LibraryContext.Provider>
+  )
 }

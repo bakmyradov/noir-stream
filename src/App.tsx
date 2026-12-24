@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom'
 import { useAuth } from './auth/useAuth'
+import { PageLoading } from './components/PageState'
 
 const Home = lazy(() => import('./pages/Home'))
 const MoviePage = lazy(() => import('./pages/MoviePage'))
@@ -11,17 +12,9 @@ const DiscoverPage = lazy(() => import('./pages/DiscoverPage'))
 const AuthPage = lazy(() => import('./pages/AuthPage'))
 const LibraryPage = lazy(() => import('./pages/LibraryPage'))
 
-function PageFallback() {
-  return (
-    <div className="flex items-center justify-center min-h-svh text-fg-muted text-[13px] tracking-widest uppercase">
-      Loading…
-    </div>
-  )
-}
-
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
-  if (loading) return <PageFallback />
+  if (loading) return <PageLoading />
   if (!user) return <Navigate to="/auth?redirect=/library" replace />
   return <>{children}</>
 }
@@ -72,7 +65,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <ScrollManager />
-      <Suspense fallback={<PageFallback />}>
+      <Suspense fallback={<PageLoading />}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/movie/:id" element={<MoviePage />} />

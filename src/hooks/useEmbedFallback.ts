@@ -13,15 +13,16 @@ interface UseEmbedFallbackResult {
   reset: () => void
 }
 
-// Tracks whether the current iframe loaded; if it doesn't fire `load` within
-// LOAD_TIMEOUT_MS, or it errors, we rotate to the next source automatically.
+// Tracks whether the current iframe loaded; if its host is unreachable, it doesn't
+// fire `load` within LOAD_TIMEOUT_MS, or it errors, we rotate to the next source automatically.
 // `embedKey` should change whenever the underlying media (movie id, episode)
 // changes so we restart the watchdog and the tried-source set. `enabled`
 // should be true only while the iframe is rendered; otherwise the watchdog
 // would fire on the details page before the user presses Play.
 //
-// Note: cross-origin iframes don't reliably emit `error`, so the timeout is the
-// real fallback path — `onIframeError` is best-effort only.
+// Note: cross-origin iframes don't reliably emit `error`, so the host check and
+// the timeout are the real fallback paths — `onIframeError` is best-effort only. A player
+// that loads but shows its own error page can't be detected from here.
 export function useEmbedFallback(
   active: string,
   setActive: (id: string) => void,
@@ -30,6 +31,7 @@ export function useEmbedFallback(
 ): UseEmbedFallbackResult {
   const [tried, setTried] = useState<Set<string>>(() => new Set([active]))
   const [lastKey, setLastKey] = useState(embedKey)
+  const source = SOURCES.find((s) => s.id === active) ?? SOURCES[0]!
   const timerRef = useRef<number | null>(null)
   const loadedRef = useRef(false)
 
@@ -63,8 +65,26 @@ export function useEmbedFallback(
     clearTimer()
     if (!enabled) return
     timerRef.current = window.setTimeout(advance, LOAD_TIMEOUT_MS)
-    return clearTimer
-  }, [embedKey, active, advance, enabled])
+
+    // An unreachable host still fires the iframe's `load` (for the browser's own error
+    // page), so ask the host directly. A no-cors request only rejects when it can't connect.
+    const controller = new AbortController()
+    fetch(new URL(source.movie('0')).origin, {
+      method: 'HEAD',
+      mode: 'no-cors',
+      credentials: 'omit',
+      signal: controller.signal,
+    }).catch(() => {
+      // Offline, every host fails; rotating wouldn't help.
+      if (controller.signal.aborted || !navigator.onLine) return
+      loadedRef.current = false
+      advance()
+    })
+    return () => {
+      clearTimer()
+      controller.abort()
+    }
+  }, [embedKey, source, advance, enabled])
 
   const reset = useCallback(() => {
     setTried(new Set([active]))
@@ -79,8 +99,6 @@ export function useEmbedFallback(
     clearTimer()
     advance()
   }, [advance])
-
-  const source = SOURCES.find((s) => s.id === active) ?? SOURCES[0]!
 
   const remaining = SOURCES.length - tried.size
   return { source, remaining, total: SOURCES.length, onIframeLoad, onIframeError, reset }

@@ -40,8 +40,8 @@ export const SOURCES: readonly Source[] = [
 
 export const DEFAULT_SOURCE = 'vidfast'
 
-// Origins of the player iframes — used by the SW to scope its cross-origin
-// navigation block so it only fires for redirects coming from a player iframe.
+// Origins of the player iframes — used by the SW's ad-redirect handler, which never runs
+// (see sw.ts).
 export const SOURCE_ORIGINS: readonly string[] = [
   'https://player.videasy.ws',
   'https://player.vidfast.vc',

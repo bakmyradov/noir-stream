@@ -71,7 +71,7 @@ export default function Topbar({ collapsibleSearch = false, hideSearch = false }
             className="flex items-center gap-2.5 cursor-pointer transition-opacity duration-200 hover:opacity-80 bg-transparent border-none p-0"
           >
             <span className="text-accent flex">
-              <LogoMark style="aperture" size={20} />
+              <LogoMark size={20} />
             </span>
             <span className="font-heading font-light text-[22px] tracking-[0.22em] pr-[0.22em] text-fg">
               NOIR

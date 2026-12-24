@@ -32,7 +32,7 @@ export default function Home() {
       <div className="text-center w-full max-w-[680px] flex flex-col items-center">
         <div className="flex flex-col items-center gap-5 mb-[52px]">
           <div className="text-accent animate-fade-up [animation-delay:0.1s]">
-            <LogoMark style="aperture" size={52} />
+            <LogoMark size={52} />
           </div>
           <div className="flex flex-col items-center self-stretch animate-fade-up [animation-delay:0.3s]">
             <span className="font-heading font-light text-[72px] tracking-[0.32em] text-fg leading-none uppercase pl-[0.32em] [text-shadow:0_0_60px_rgba(200,170,100,0.08)] max-[600px]:text-[52px]">

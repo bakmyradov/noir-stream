@@ -79,7 +79,8 @@ self.addEventListener('fetch', (event) => {
   const req = event.request
   const url = new URL(req.url)
 
-  // Only block top-level cross-origin navigations whose referrer is a known
+  // This never runs: browsers don't send cross-origin navigations to a service worker.
+  // Intent: only block top-level cross-origin navigations whose referrer is a known
   // player iframe origin. This avoids breaking legitimate outbound links that
   // may be added later (their referrer would be the app's own origin).
   if (
